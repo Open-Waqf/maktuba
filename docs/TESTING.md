@@ -31,3 +31,7 @@ machines are noisy. When a change touches startup, compare the number before and
   opposite. Filmed as cold starts.
 - A setting written to `localStorage` was lost when the app was stopped less than a second later. It was kept when the
   app was stopped after 6 seconds. So `localStorage` is for looks only (language, theme), never for the record.
+- The first screen was drawn with its button too high, then jumped into place. Capacitor's
+  `initialViewportFitValueHint` fixed it: three cold starts filmed, no jump.
+- On a new entry the number keyboard opens by itself and Save stays above it. Android Back closes the keyboard first,
+  then goes one step back.

@@ -5,3 +5,4 @@
 appId: ${APP_ID}
 ---
 - runFlow: flows/01-open.yaml
+- runFlow: flows/02-entry.yaml

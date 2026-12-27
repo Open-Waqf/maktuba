@@ -2,7 +2,9 @@
 
 Maktuba is being built. This page describes what the current version does, and grows with it.
 
-- **What is kept.** Only your language and theme, on your phone. The app cannot save entries yet.
+- **What is kept.** Your language and theme, on your phone. The test app (Maktuba Dev) also keeps the entries you
+  write, **not encrypted yet**: use invented data only. Any other build refuses to save entries.
+- **What is read from the phone.** The country in its settings, to suggest the first currency. It is not kept.
 - **No internet.** The app does not have the internet permission, so it cannot send anything.
 - **No tracking.** No analytics, crash reporting or advertising library is inside. `npm run check:android` reads
   the built app to prove it.

@@ -3,7 +3,8 @@
 A private record of what you owe, what others owe you, and what you keep for other people (amanah).
 No account, no server, no internet permission.
 
-**State: being built.** The app opens on an empty home screen. It cannot save anything yet.
+**State: being built.** You can write an entry and see it on the home screen. For now entries are **not encrypted
+yet**, so only the test app (Maktuba Dev) saves them. Any other build refuses to save. Use invented data only.
 
 ## Development
 
@@ -48,7 +49,10 @@ real entries in it.
 ## Where things are
 
 - `src/lib/money/`: amounts, balances and the rules for corrections and forgiving. No screen, nothing saved.
-- `src/lib/`: other logic without a screen. `src/app/`: the screens, and `native.ts` for everything Android.
+- `src/lib/record.ts`: everything the screens show, worked out from the list of changes.
+- `src/lib/`: other logic without a screen. `sentences.ts` says a balance in words.
+- `src/app/`: the screens, and `native.ts` for everything Android.
+- `src/app/store.ts`: temporary. It keeps the changes unencrypted, and goes away with the encrypted record file.
 - `android/app/src/main/java/org/openwaqf/maktuba/`: the small Android side.
 - `android/app/src/main/res/xml/`: what Android's own backup may carry. Only the encrypted record.
 - [docs/TESTING.md](docs/TESTING.md), [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md),

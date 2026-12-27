@@ -21,6 +21,9 @@ const config: CapacitorConfig = {
         // Until then, follow the phone.
         SystemBars: {
             style: 'DEFAULT',
+            // Same value as in index.html. Without it the first screen is drawn between the bars,
+            // then jumps.
+            initialViewportFitValueHint: 'cover',
         },
     },
 };

@@ -1,5 +1,5 @@
 // ui.ts: small pieces shared by the screens.
-import {css, LitElement} from 'lit';
+import {css, html, LitElement, svg, type TemplateResult} from 'lit';
 
 /** A Lit element that redraws when the language changes. */
 export class LocalizedElement extends LitElement {
@@ -14,15 +14,245 @@ export class LocalizedElement extends LitElement {
         window.removeEventListener('mk-locale', this.onLocale);
         super.disconnectedCallback();
     }
+
+    /** Sends an event to the screen above. */
+    protected tell<T>(name: string, detail?: T): void {
+        this.dispatchEvent(new CustomEvent<T>(name, {detail, bubbles: true, composed: true}));
+    }
 }
 
-/**
- * "hidden" must beat any display rule. Page-level CSS does not reach into a
- * component's shadow tree, so every component includes this.
- */
-export const hiddenStyles = css`
+/** The first letter of a name, for the round badge. */
+export const initial = (name: string): string => ([...name][0] ?? '').toUpperCase();
+
+const icon = (paths: TemplateResult) =>
+    html`<svg class="svg" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+export const closeIcon = icon(svg`<path d="M6 6l12 12M18 6L6 18" />`);
+export const plusIcon = icon(svg`<path d="M12 5v14M5 12h14" />`);
+export const downIcon = icon(svg`<path d="M7 10l5 5 5-5" />`);
+export const checkIcon = icon(svg`<path d="M5 12.5l4.5 4.5L19 7.5" />`);
+
+/** The parts every screen is made of, from the approved mockup. Nothing tappable is under 44 px. */
+export const screenStyles = css`
+    * {
+        box-sizing: border-box;
+    }
+    /* "hidden" must beat any display rule. */
     [hidden] {
         /* biome-ignore lint/complexity/noImportantStyles: on purpose, see above */
         display: none !important;
+    }
+    :host {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+    header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 68px;
+        padding: 12px 16px;
+    }
+    h1 {
+        margin: 0;
+        margin-inline-end: auto;
+        font-size: var(--size-m);
+        font-weight: 700;
+    }
+    .body {
+        flex: 1;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 4px 16px 16px;
+    }
+    .foot {
+        flex: none;
+        display: grid;
+        gap: 8px;
+        padding: 10px 16px 16px;
+        border-top: 1px solid var(--line);
+    }
+    button,
+    input,
+    textarea {
+        font: inherit;
+        color: inherit;
+    }
+    button {
+        cursor: pointer;
+    }
+    button:focus-visible,
+    .seg input:focus-visible + span {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+    .svg {
+        display: block;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .round {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        background: var(--card);
+    }
+    .round.add {
+        color: var(--accent);
+    }
+    .btn {
+        min-height: 48px;
+        padding: 12px 14px;
+        border: 0;
+        border-radius: var(--round-m);
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 600;
+    }
+    .btn.ghost {
+        border: 1.5px solid var(--accent);
+        background: transparent;
+        color: var(--accent);
+    }
+    .btn[disabled] {
+        opacity: 0.4;
+        cursor: default;
+    }
+    .label {
+        margin: 16px 0 6px;
+        font-size: var(--size-xs);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+    }
+    :host-context([dir='rtl']) .label {
+        font-size: var(--size-s);
+        letter-spacing: 0;
+    }
+    .list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: var(--round-m);
+        background: var(--card);
+    }
+    .item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 52px;
+        padding: 10px 12px;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        background: none;
+        text-align: start;
+    }
+    li:last-child > .item,
+    .item:last-child:not(li > *) {
+        border-bottom: 0;
+    }
+    .item .main {
+        min-width: 0;
+        margin-inline-end: auto;
+        overflow-wrap: anywhere;
+    }
+    .item small {
+        display: block;
+        font-size: var(--size-xs);
+        color: var(--muted);
+    }
+    .badge {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--soft);
+        color: var(--accent);
+        font-weight: 700;
+    }
+    .amount {
+        display: block;
+        direction: ltr;
+        unicode-bidi: isolate;
+        text-align: end;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    :host-context([dir='rtl']) .amount {
+        text-align: start;
+    }
+    .field {
+        margin: 0 0 12px;
+    }
+    .name {
+        display: block;
+        margin-bottom: 4px;
+        font-size: var(--size-s);
+        font-weight: 600;
+    }
+    .input {
+        display: block;
+        width: 100%;
+        min-height: 48px;
+        padding: 12px;
+        border: 1.5px solid var(--field-line);
+        border-radius: var(--round-m);
+        background: var(--card);
+    }
+    .input::placeholder {
+        color: var(--muted);
+        opacity: 1;
+    }
+    /* A field you type in shows focus on its own border. Browsers count every tap on a text
+       field as "focus-visible", so an outline there would draw a second box. */
+    .input:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--soft);
+    }
+    dialog {
+        width: 100%;
+        max-width: 560px;
+        margin: auto auto 0;
+        padding: 18px 18px calc(18px + var(--inset-bottom));
+        border: 0;
+        border-radius: var(--round-l) var(--round-l) 0 0;
+        background: var(--card);
+        color: var(--text);
+    }
+    dialog::backdrop {
+        background: rgb(0 0 0 / 0.45);
+    }
+    dialog h2 {
+        margin: 0 0 8px;
+        font-size: var(--size-m);
+    }
+    dialog p {
+        margin: 0 0 10px;
+    }
+    dialog .example {
+        font-size: var(--size-s);
+        color: var(--muted);
+    }
+    dialog .btn {
+        width: 100%;
+        margin-top: 8px;
     }
 `;

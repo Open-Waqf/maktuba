@@ -1,7 +1,8 @@
 # The app opens on the empty home screen, also after it was closed.
 appId: ${APP_ID}
 ---
-- launchApp
+- launchApp:
+    clearState: true
 - extendedWaitUntil:
     visible:
       id: "home-empty"

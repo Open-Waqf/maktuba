@@ -6,6 +6,7 @@ import type {Theme} from '../lib/theme';
 /** The Android side: MaktubaPlugin.java. */
 interface MaktubaPlugin {
     setTheme(options: {theme: Theme}): Promise<void>;
+    about(): Promise<{testBuild: boolean; currency: string}>;
 }
 const Maktuba = registerPlugin<MaktubaPlugin>('Maktuba');
 
@@ -37,4 +38,14 @@ export function onBackButton(handled: () => boolean): void {
     void App.addListener('backButton', () => {
         if (!handled()) void App.minimizeApp();
     });
+}
+
+type About = {testBuild: boolean; currency: string | null};
+let asked: Promise<About> | null = null;
+
+/** What the app must know about the phone and itself. In a browser: a test build, no currency. */
+export function about(): Promise<About> {
+    if (!isNative()) return Promise.resolve({testBuild: true, currency: null});
+    asked ??= Maktuba.about().catch(() => ({testBuild: false, currency: null}));
+    return asked;
 }

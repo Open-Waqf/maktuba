@@ -16,47 +16,56 @@ export type NativeCall = {plugin: string; method: string; options: Record<string
 const METHODS: Record<string, string[]> = {
     App: ['addListener', 'removeListener', 'minimizeApp'],
     SystemBars: ['setStyle'],
-    Maktuba: ['setTheme'],
+    Maktuba: ['setTheme', 'about'],
 };
 
-export async function fakeAndroid(page: Page) {
-    await page.addInitScript((methods) => {
-        const calls: NativeCall[] = [];
-        const listeners: Record<string, Array<(data: unknown) => void>> = {};
-        let nextId = 1;
-        // biome-ignore lint/suspicious/noExplicitAny: injecting the fake bridge
-        const w = window as any;
-        w.androidBridge = {postMessage() {}};
-        w.Capacitor = {
-            PluginHeaders: Object.entries(methods).map(([name, list]) => ({
-                name,
-                methods: list.map((m) => ({name: m, rtype: m === 'addListener' ? 'callback' : 'promise'})),
-            })),
-            async nativePromise(plugin: string, method: string, options: Record<string, unknown>) {
-                calls.push({plugin, method, options});
-                return {};
-            },
-            nativeCallback(
-                plugin: string,
-                method: string,
-                options: Record<string, unknown>,
-                callback: (data: unknown) => void,
-            ) {
-                calls.push({plugin, method, options});
-                const key = `${plugin}:${options?.eventName}`;
-                listeners[key] = [...(listeners[key] ?? []), callback];
-                return String(nextId++);
-            },
-        };
-        w.__fakeAndroid = {
-            calls,
-            fire(plugin: string, eventName: string, data: unknown) {
-                const found = listeners[`${plugin}:${eventName}`] ?? [];
-                for (const cb of found) cb(data);
-                return found.length;
-            },
-        };
-    }, METHODS);
+export type FakePhone = {testBuild?: boolean; currency?: string};
+
+export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
+    await page.addInitScript(
+        ({methods, phone}) => {
+            const calls: NativeCall[] = [];
+            const listeners: Record<string, Array<(data: unknown) => void>> = {};
+            let nextId = 1;
+            // biome-ignore lint/suspicious/noExplicitAny: injecting the fake bridge
+            const w = window as any;
+            w.androidBridge = {postMessage() {}};
+            w.Capacitor = {
+                PluginHeaders: Object.entries(methods).map(([name, list]) => ({
+                    name,
+                    methods: list.map((m) => ({
+                        name: m,
+                        rtype: m === 'addListener' ? 'callback' : 'promise',
+                    })),
+                })),
+                async nativePromise(plugin: string, method: string, options: Record<string, unknown>) {
+                    calls.push({plugin, method, options});
+                    if (method === 'about') return {testBuild: true, currency: 'MAD', ...phone};
+                    return {};
+                },
+                nativeCallback(
+                    plugin: string,
+                    method: string,
+                    options: Record<string, unknown>,
+                    callback: (data: unknown) => void,
+                ) {
+                    calls.push({plugin, method, options});
+                    const key = `${plugin}:${options?.eventName}`;
+                    listeners[key] = [...(listeners[key] ?? []), callback];
+                    return String(nextId++);
+                },
+            };
+            w.__fakeAndroid = {
+                calls,
+                fire(plugin: string, eventName: string, data: unknown) {
+                    const found = listeners[`${plugin}:${eventName}`] ?? [];
+                    for (const cb of found) cb(data);
+                    return found.length;
+                },
+            };
+        },
+        {methods: METHODS, phone},
+    );
 }
 
 /** All calls to one plugin so far. */

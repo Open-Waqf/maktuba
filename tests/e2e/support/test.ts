@@ -74,3 +74,33 @@ export async function expectAccessible(page: Page) {
     );
     expect(found, 'Accessibility problems found by axe').toEqual([]);
 }
+
+/** Text as a person reads it: without the invisible marks that keep names and amounts in order. */
+export const bare = (text: string | null) =>
+    (text ?? '')
+        .replace(/[\u2066-\u2069]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+/** Everything written on an element, as a person reads it. */
+export const read = async (page: Page, id: string) => bare(await page.getByTestId(id).innerText());
+
+type Typed = {way?: 'gave' | 'received'; kind?: 'debt' | 'amanah'; amount: string; currency?: string};
+
+/** Writes an entry from the home screen, the way a person does. The name is new or known. */
+export async function write(page: Page, name: string, e: Typed) {
+    await page.getByTestId('add').click();
+    await page.getByTestId('who-search').fill(name);
+    const known = page.getByTestId('person').filter({hasText: name});
+    if (await known.count()) await known.first().click();
+    else await page.getByTestId('person-new').click();
+    if (e.way) await page.getByTestId(`way-${e.way}`).check();
+    if (e.kind) await page.getByTestId(`kind-${e.kind}`).check();
+    if (e.currency) {
+        await page.getByTestId('currency').click();
+        await page.getByTestId(`currency-${e.currency}`).click();
+    }
+    await page.getByTestId('amount').fill(e.amount);
+    await page.getByTestId('save').click();
+    await expect(page.getByTestId('saved')).toBeVisible();
+}

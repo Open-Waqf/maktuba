@@ -5,8 +5,9 @@ test('Android learns the theme, for the status bar and the next launch screen', 
     await fakeAndroid(page);
     await page.addInitScript(() => localStorage.setItem('maktuba.theme', 'dark'));
     await openApp(page);
-    await expect.poll(() => nativeCalls(page, 'Maktuba')).toHaveLength(1);
-    expect((await nativeCalls(page, 'Maktuba'))[0]?.options).toEqual({theme: 'dark'});
+    const themes = async () => (await nativeCalls(page, 'Maktuba')).filter((c) => c.method === 'setTheme');
+    await expect.poll(themes).toHaveLength(1);
+    expect((await themes())[0]?.options).toEqual({theme: 'dark'});
     expect((await nativeCalls(page, 'SystemBars'))[0]?.options).toEqual({style: 'DARK'});
 });
 

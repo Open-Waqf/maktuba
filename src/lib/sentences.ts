@@ -1,0 +1,31 @@
+// sentences.ts: a balance said in words. No plus or minus sign, no word that changes with the
+// person being a man or a woman, and no full stop after an amount (it reads like a decimal).
+import {t} from './i18n';
+import {formatMoney, type Money} from './money/amount';
+import type {Kind} from './money/entry';
+import type {Balance} from './money/ledger';
+
+/** Keeps a name in its own direction, so "Karim (work)" is not turned around in Arabic. */
+export const isolate = (text: string): string => `\u2068${text}\u2069`;
+/** Amounts always read left to right: "1 500 EUR". */
+export const moneyText = (money: Money): string => `\u2066${formatMoney(money)}\u2069`;
+
+type Side = Pick<Balance, 'kind' | 'minor' | 'currency' | 'decimals'>;
+
+/** "Youssef owes you 300 EUR" */
+export function balanceSentence(name: string, b: Side): string {
+    const vars = {name: isolate(name), amount: moneyText(b)};
+    if (b.kind === 'debt') return b.minor > 0 ? t('say.owes_you', vars) : t('say.you_owe', vars);
+    return b.minor > 0 ? t('say.keeps_for_you', vars) : t('say.you_keep', vars);
+}
+
+/** "No debt between you in EUR" */
+export const nothingSentence = (kind: Kind, currency: string): string =>
+    t(kind === 'debt' ? 'say.no_debt' : 'say.nothing_kept', {currency: `\u2066${currency}\u2069`});
+
+/** The same without the name, for a list that already shows it: "You keep 20 000 MAD". */
+export function balanceShort(b: Side): string {
+    const vars = {amount: moneyText(b)};
+    if (b.kind === 'debt') return b.minor > 0 ? t('short.owes_you', vars) : t('short.you_owe', vars);
+    return b.minor > 0 ? t('short.keeps_for_you', vars) : t('short.you_keep', vars);
+}

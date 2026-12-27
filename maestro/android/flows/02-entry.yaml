@@ -1,0 +1,41 @@
+# Write an entry with the real keyboard, and find it again after the app was closed.
+# Starts from an empty app.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "home-empty"
+    timeout: 20000
+- tapOn:
+    id: "add"
+- tapOn:
+    id: "who-search"
+- inputText: "Karim"
+- tapOn:
+    id: "person-new"
+# The amount is ready: typing works without a tap, and Save stays above the keyboard.
+- inputText: "500"
+- assertVisible:
+    id: "after"
+- tapOn:
+    id: "save"
+- assertVisible:
+    id: "group-owedToMe"
+# Android writes the page's storage to disk a little later.
+- waitForAnimationToEnd:
+    timeout: 6000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "group-owedToMe"
+    timeout: 20000
+# Android Back closes the keyboard, then the list of people, not the app.
+- tapOn:
+    id: "add"
+- back
+- back
+- assertVisible:
+    id: "add"

@@ -9,7 +9,8 @@
     --card: #ffffff;
     --text: #1b2420;
     --muted: #55615a;
-    --line: #d5d2c7;
+    --line: #d5d2c7; /* quiet lines between things */
+    --field-line: #858a80; /* around what can be filled in: 3:1 or more */
     --accent: #1f4b7a;
     --on-accent: #ffffff;
     --soft: #e3ecf6;
@@ -25,6 +26,7 @@
         --text: #e9eeea;
         --muted: #a5b0a9;
         --line: #343d38;
+        --field-line: #74807a;
         --accent: #8fbcf0;
         --on-accent: #0c1a2a;
         --soft: #1a2a3d;
@@ -40,6 +42,7 @@
     --text: #e9eeea;
     --muted: #a5b0a9;
     --line: #343d38;
+    --field-line: #74807a;
     --accent: #8fbcf0;
     --on-accent: #0c1a2a;
     --soft: #1a2a3d;
