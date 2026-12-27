@@ -16,7 +16,7 @@ import {
     type Person,
     type RecordView,
 } from '../lib/record';
-import {balanceSentence, fullSentence, groupSentence, sentenceAfter} from '../lib/sentences';
+import {balanceSentence, fullSentence, groupSentence, moneyText, sentenceAfter} from '../lib/sentences';
 import {dial} from './native';
 import {
     type Add,
@@ -308,6 +308,8 @@ export class PersonPage extends LocalizedElement {
 
     private line({entry, struck, cancelled, parts}: Line) {
         const details = [dayInMonth(entry.date, getLocale())];
+        if (entry.type === 'movement' && entry.settles)
+            details.push(t('person.paid_with', {amount: moneyText(entry.amount)}));
         if (struck) details.push(t(cancelled ? 'person.cancelled' : 'person.corrected'));
         else if (entry.type === 'movement' && entry.means)
             details.push(t(entry.means === 'cash' ? 'entry.cash' : 'entry.transfer').toLowerCase());

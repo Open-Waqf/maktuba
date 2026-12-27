@@ -63,7 +63,7 @@ export const isFinal = (e: Entry): boolean => e.type === 'forgiveness' && e.by =
 const isCancelled = (e: Entry, cancelled: Cancelled) => !isFinal(e) && cancelled.has(e.id);
 
 /** The part of an entry that changes the balance. */
-const counted = (e: Entry): Money => (e.type === 'movement' ? (e.settles ?? e.amount) : e.amount);
+export const counted = (e: Entry): Money => (e.type === 'movement' ? (e.settles ?? e.amount) : e.amount);
 const kindOf = (e: Entry): Kind => (e.type === 'movement' ? e.kind : 'debt');
 
 /**

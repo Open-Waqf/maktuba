@@ -1,0 +1,44 @@
+# Pay back a part of the debt in another currency, with the real keyboard, and find it after a restart.
+# Starts from the person left by 05-forgive.yaml (400 owed to the owner). What is left reads the
+# same in every language.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "group-owedToMe"
+    timeout: 20000
+- tapOn: "Karim.*"
+- tapOn:
+    id: "person-add"
+- inputText: "20"
+- tapOn:
+    id: "way-received"
+- tapOn:
+    id: "currency"
+- tapOn:
+    id: "currency-search"
+- inputText: "KWD"
+- tapOn: "KWD .+"
+- scrollUntilVisible:
+    element:
+      id: "purpose-[A-Z]{3}"
+- tapOn:
+    id: "purpose-[A-Z]{3}"
+- inputText: "150"
+- assertVisible: "(?s).*250.*"
+- tapOn:
+    id: "save"
+- extendedWaitUntil:
+    notVisible:
+      id: "saved"
+    timeout: 15000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "group-owedToMe"
+    timeout: 20000
+- tapOn: "Karim.*"
+- assertVisible: "(?s).*250.*"
+- assertVisible: "(?s).*20.KWD.*"

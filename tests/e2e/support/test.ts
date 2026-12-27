@@ -85,7 +85,15 @@ export const bare = (text: string | null) =>
 /** Everything written on an element, as a person reads it. */
 export const read = async (page: Page, id: string) => bare(await page.getByTestId(id).innerText());
 
-type Typed = {way?: 'gave' | 'received'; kind?: 'debt' | 'amanah'; amount: string; currency?: string};
+type Typed = {
+    way?: 'gave' | 'received';
+    kind?: 'debt' | 'amanah';
+    amount: string;
+    currency?: string;
+    /** The debt in another currency that it pays back, and how much of it. Or "same". */
+    purpose?: string;
+    settles?: string;
+};
 
 /** Writes an entry from the home screen, the way a person does. The name is new or known. */
 export async function write(page: Page, name: string, e: Typed) {
@@ -101,6 +109,8 @@ export async function write(page: Page, name: string, e: Typed) {
         await page.getByTestId(`currency-${e.currency}`).click();
     }
     await page.getByTestId('amount').fill(e.amount);
+    if (e.purpose) await page.getByTestId(`purpose-${e.purpose}`).check();
+    if (e.settles) await page.getByTestId('settles').fill(e.settles);
     await page.getByTestId('save').click();
     await expect(page.getByTestId('saved')).toBeVisible();
 }

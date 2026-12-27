@@ -4,6 +4,7 @@ import type {Movement} from '../../src/lib/money/entry';
 import {
     type Change,
     currenciesUsed,
+    debtsPaidBy,
     dialable,
     GROUPS,
     historyOf,
@@ -159,5 +160,33 @@ describe('telling people apart', () => {
         expect(dialable('*21*0600#')).toBe('210600');
         expect(dialable('ask his brother')).toBe('');
         expect(dialable()).toBe('');
+    });
+});
+
+describe('debts that a payment can pay back', () => {
+    const loan = move('k', 'gave', '300', 'EUR');
+    const paid = move('k', 'received', '1080', 'MAD', {settles: parseAmount('100', 'EUR')!});
+    const all: Change[] = [
+        person('k'),
+        person('s'),
+        loan,
+        move('k', 'received', '9', 'USD'),
+        move('k', 'gave', '5', 'GBP', {kind: 'amanah'}),
+        move('s', 'gave', '7', 'EUR'),
+        paid,
+    ];
+    const list = (changes: Change[], way: Movement['way'], old?: Movement) =>
+        debtsPaidBy(view(changes), 'k', way, old).map((b) => `${b.minor} ${b.currency}`);
+    it('only debts, only of this person, only in the direction that pays back', () => {
+        expect(list(all, 'received')).toEqual(['20000 EUR']);
+        expect(list(all, 'gave')).toEqual(['-900 USD']);
+    });
+    it('correcting: the debt as it was without this payment', () => {
+        expect(list(all, 'received', paid)).toEqual(['30000 EUR']);
+    });
+    it('correcting: the debt it paid stays in the list, even when the loan was cancelled', () => {
+        const gone: Change[] = [...all, {type: 'cancellation', id: 'c', cancels: loan.id}];
+        expect(list(gone, 'received', paid)).toEqual(['0 EUR']);
+        expect(list(gone, 'gave', paid)).toEqual(['-900 USD']);
     });
 });

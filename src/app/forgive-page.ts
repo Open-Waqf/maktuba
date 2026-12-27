@@ -119,7 +119,7 @@ export class ForgivePage extends LocalizedElement {
         if (isUnclear(this.typed, currency)) return 'entry.unclear';
         const amount = parseAmount(this.typed, currency);
         const more = amount && amount.minor / 10 ** amount.decimals > Math.abs(minor) / 10 ** decimals;
-        return more ? 'forgive.too_much' : null;
+        return more ? 'entry.too_much' : null;
     }
 
     /** Back or close. Asks before losing an amount typed by hand. */

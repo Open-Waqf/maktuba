@@ -122,7 +122,7 @@ test('several debts ask which one, and never offer an amanah', async ({page}) =>
     await openApp(page);
     await write(page, 'Karim', {amount: '300'});
     await write(page, 'Karim', {amount: '2000', currency: 'MAD'});
-    await write(page, 'Karim', {way: 'received', amount: '50', currency: 'USD'});
+    await write(page, 'Karim', {way: 'received', amount: '50', currency: 'USD', purpose: 'same'});
     await write(page, 'Karim', {kind: 'amanah', amount: '9', currency: 'GBP'});
     await openPerson(page, 'Karim');
     await page.getByTestId('forgive').click();
@@ -247,7 +247,7 @@ test('Android Back: question, form, page', async ({page}) => {
 test('in Arabic, as approved @rtl-only', async ({page}) => {
     await openApp(page);
     await write(page, 'سمير', {amount: '3000', currency: 'MAD'});
-    await write(page, 'سمير', {way: 'received', amount: '500', currency: 'EUR'});
+    await write(page, 'سمير', {way: 'received', amount: '500', currency: 'EUR', purpose: 'same'});
     await openPerson(page, 'سمير');
     expect(await read(page, 'forgive')).toBe('تنازل…');
     expect(await read(page, 'forgiven')).toBe('تنازل لي…');
@@ -268,7 +268,7 @@ for (const theme of ['light', 'dark'] as const) {
         await openApp(page);
         await setTheme(page, theme);
         await write(page, 'Samir', {amount: '300'});
-        await write(page, 'Samir', {way: 'received', amount: '50', currency: 'USD'});
+        await write(page, 'Samir', {way: 'received', amount: '50', currency: 'USD', purpose: 'same'});
         await openPerson(page, 'Samir');
         await expectAccessible(page);
         await page.getByTestId('forgive').click();

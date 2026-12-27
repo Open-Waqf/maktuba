@@ -1,6 +1,6 @@
 // record.ts: everything the owner wrote, as a list of changes that only grows.
 import {latinDigits} from './money/amount';
-import type {Cancellation, Entry} from './money/entry';
+import type {Cancellation, Entry, Movement, Way} from './money/entry';
 import {type Balance, type Cancelled, type Ledger, type Line, ledger} from './money/ledger';
 import {fold} from './search';
 
@@ -125,6 +125,21 @@ export function historyOf(record: RecordView, person: string): Array<{month: str
         months[0]?.lines.unshift(line);
     }
     return months;
+}
+
+/**
+ * The debts with this person that money going this way pays back. When an entry is being corrected,
+ * they are counted without it, and the debt it paid stays in the list even if nothing is left of it.
+ */
+export function debtsPaidBy(record: RecordView, person: string, way: Way, old?: Movement | null): Balance[] {
+    const {balances} = old ? ledger(record.entries, new Set([...record.cancelled, old.id])) : record.ledger;
+    const found = balances.filter(
+        (b) => b.person === person && b.kind === 'debt' && b.minor > 0 === (way === 'received'),
+    );
+    const paid = old?.person === person && old.way === way ? old.settles : undefined;
+    if (paid && !found.some((b) => b.currency === paid.currency))
+        found.push({person, kind: 'debt', currency: paid.currency, decimals: paid.decimals, minor: 0});
+    return found;
 }
 
 /** Currencies already used, the most recent first. */

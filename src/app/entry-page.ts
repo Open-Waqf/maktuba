@@ -4,9 +4,9 @@ import {dayText, today} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatNumber, isUnclear, parseAmount} from '../lib/money/amount';
 import type {Entry, Kind, Movement, Way} from '../lib/money/entry';
-import {type Balance, type Cancelled, problemWith} from '../lib/money/ledger';
-import {type Change, currenciesUsed, type Person, type RecordView} from '../lib/record';
-import {isolate, nothingSentence, sentenceAfter} from '../lib/sentences';
+import {type Balance, type Cancelled, counted, problemWith} from '../lib/money/ledger';
+import {type Change, currenciesUsed, debtsPaidBy, type Person, type RecordView} from '../lib/record';
+import {isolate, moneyText, nothingSentence, sentenceAfter} from '../lib/sentences';
 import './pick-currency';
 import './pick-person';
 import {cancelSheet, closeIcon, downIcon, initial, LocalizedElement, moneyStyles, screenStyles} from './ui';
@@ -21,6 +21,8 @@ const same = (a: Movement, b: Movement): boolean =>
     a.kind === b.kind &&
     a.amount.minor === b.amount.minor &&
     a.amount.currency === b.amount.currency &&
+    a.settles?.minor === b.settles?.minor &&
+    a.settles?.currency === b.settles?.currency &&
     a.means === b.means &&
     a.note === b.note;
 
@@ -69,6 +71,17 @@ export class EntryPage extends LocalizedElement {
                 min-height: 46px;
                 padding: 8px 6px;
                 text-align: center;
+                overflow-wrap: anywhere;
+            }
+            /* One choice per line, when each one is a sentence. */
+            .seg.up {
+                flex-direction: column;
+            }
+            .seg.up label + label {
+                border-top: 1px solid var(--line);
+            }
+            .rate {
+                margin-bottom: 12px;
             }
             .seg input:checked + span {
                 background: var(--accent);
@@ -137,11 +150,17 @@ export class EntryPage extends LocalizedElement {
     @state() private typed = '';
     /** Chosen by hand; otherwise the currency last used with this person. */
     @state() private picked = '';
+    /** What the money is for, when it could pay back a debt in another currency: the currency of
+     *  that debt, "same" for everything else, or "" while nothing is chosen. */
+    @state() private purpose = '';
+    /** How much of that debt it settles. */
+    @state() private typedSettles = '';
     @state() private open = false;
     @state() private means: Movement['means'];
     @state() private note = '';
     @state() private date = today();
     @query('#amount') private amount!: HTMLInputElement | null;
+    @query('#settles') private settlesInput!: HTMLInputElement | null;
     @query('#discard-sheet') private sheet!: HTMLDialogElement | null;
     @query('#cancel-sheet') private cancelSheet!: HTMLDialogElement | null;
     private readonly entryId = crypto.randomUUID();
@@ -157,6 +176,7 @@ export class EntryPage extends LocalizedElement {
         if (full) {
             this.kind = full.kind;
             this.way = full.minor > 0 ? 'received' : 'gave';
+            this.purpose = 'same';
         }
         if (old) {
             this.kind = old.kind;
@@ -165,16 +185,32 @@ export class EntryPage extends LocalizedElement {
             this.means = old.means;
             this.note = old.note ?? '';
             this.open = Boolean(old.note);
+            this.purpose = old.settles?.currency ?? 'same';
+            this.typedSettles = old.settles ? formatNumber(old.settles) : '';
         }
         this.asOpened = this.written;
+        // The keyboard makes the window smaller.
+        window.addEventListener('resize', this.showSettles);
         if (!this.person) this.step = 'person';
     }
+
+    /** The second amount in the middle, so the sentence under it is not behind the keyboard. */
+    private readonly showSettles = () => {
+        const input = this.settlesInput;
+        if (input && this.shadowRoot?.activeElement === input) input.scrollIntoView({block: 'center'});
+    };
 
     /** Everything on the form, to know if something was changed since it opened. */
     private asOpened = '';
     private get written(): string {
-        const {person, way, kind, typed, picked, date, means, note} = this;
-        return JSON.stringify([person?.id, way, kind, typed, picked, date, means, note]);
+        const {person, way, kind, typed, picked, purpose, typedSettles, date, means, note} = this;
+        const all = [person?.id, way, kind, typed, picked, purpose, typedSettles, date, means, note];
+        return JSON.stringify(all);
+    }
+
+    disconnectedCallback(): void {
+        window.removeEventListener('resize', this.showSettles);
+        super.disconnectedCallback();
     }
 
     firstUpdated(): void {
@@ -189,12 +225,42 @@ export class EntryPage extends LocalizedElement {
         return withPerson[0] ?? currenciesUsed(entries)[0] ?? this.phoneCurrency;
     }
 
-    /** The entry as it would be saved, or null while something is missing. */
+    /** The debts this money could pay back, in every currency. */
+    private get debts(): Balance[] {
+        if (!this.person || this.kind !== 'debt') return [];
+        return debtsPaidBy(this.record, this.person.id, this.way, this.old);
+    }
+
+    /** The debt in another currency that was chosen. */
+    private get paid(): Balance | undefined {
+        return this.debts.find((b) => b.currency === this.purpose && b.currency !== this.currency);
+    }
+
+    /** Only a debt in another currency makes it unclear what the money is for. */
+    private get asks(): boolean {
+        return this.debts.some((b) => b.currency !== this.currency);
+    }
+
+    /** Another person, direction or currency: what was chosen may no longer be true. */
+    private askAgain() {
+        if (this.purpose === 'same' || !this.paid) this.purpose = '';
+    }
+
+    /** The entry as it would be saved, or null while something is missing or wrong. */
     private get entry(): Movement | null {
+        const entry = this.draft;
+        if (!entry || (this.old && same(this.old, entry))) return null;
+        return problemWith(this.record.entries, entry, this.record.cancelled) ? null : entry;
+    }
+
+    private get draft(): Movement | null {
         const amount = parseAmount(this.typed, this.currency);
         if (!this.person || !amount || !this.date || this.date > today()) return null;
+        const {paid} = this;
+        const settles = paid && parseAmount(this.typedSettles, paid.currency);
+        if (this.asks && !(settles || (this.purpose === 'same' && !paid))) return null;
         const note = this.note.trim();
-        const entry: Movement = {
+        return {
             type: 'movement',
             id: this.entryId,
             person: this.person.id,
@@ -202,12 +268,11 @@ export class EntryPage extends LocalizedElement {
             way: this.way,
             kind: this.kind,
             amount,
+            ...(settles && {settles}),
             ...(this.means && {means: this.means}),
             ...(note && {note}),
             ...(this.old && {replaces: this.old.id}),
         };
-        if (this.old && same(this.old, entry)) return null;
-        return problemWith(this.record.entries, entry, this.record.cancelled) ? null : entry;
     }
 
     /** Closing now would lose an amount typed by hand, or a change to a filled form. */
@@ -250,26 +315,31 @@ export class EntryPage extends LocalizedElement {
         set: (value: T) => void,
     ) {
         return html`<div class="field seg" role="radiogroup" aria-label=${t(label)}>
-            ${choices.map(
-                ([value, text]) => html`<label>
-                    <input
-                        type="radio"
-                        name=${name}
-                        id="${name}-${value}"
-                        data-testid="${name}-${value}"
-                        .checked=${value === chosen}
-                        @change=${() => set(value)}
-                    />
-                    <span>${t(text)}</span>
-                </label>`,
+            ${choices.map(([value, text]) =>
+                this.radio(name, value, t(text), value === chosen, () => set(value)),
             )}
         </div>`;
     }
 
+    private radio(name: string, value: string, text: string, checked: boolean, choose: () => void) {
+        return html`<label>
+            <input
+                type="radio"
+                name=${name}
+                id="${name}-${value}"
+                data-testid="${name}-${value}"
+                .checked=${checked}
+                @change=${choose}
+            />
+            <span>${text}</span>
+        </label>`;
+    }
+
     /** What a list of entries says about the balance this entry belongs to. */
-    private say({person, kind, amount}: Movement, entries: readonly Entry[], cancelled: Cancelled) {
+    private say(entry: Movement, entries: readonly Entry[], cancelled: Cancelled) {
+        const {person, kind} = entry;
         const name = this.nameOf(person);
-        const {currency} = amount;
+        const {currency} = counted(entry);
         const said = sentenceAfter(name, {person, kind, currency}, entries, cancelled);
         // "Between you" is only clear while there is one person on the screen.
         const other = this.old && this.old.person !== this.person?.id;
@@ -289,7 +359,7 @@ export class EntryPage extends LocalizedElement {
             old &&
             (old.person !== entry.person ||
                 old.kind !== entry.kind ||
-                old.amount.currency !== entry.amount.currency);
+                counted(old).currency !== counted(entry).currency);
         return (moved ? [entry, old] : [entry]).map(
             (e, i) => html`<div
                 class="after"
@@ -301,6 +371,67 @@ export class EntryPage extends LocalizedElement {
                 <small>${t('entry.now', {what: this.say(e, entries, cancelled)})}</small>
             </div>`,
         );
+    }
+
+    /** What the money is for, and how much of the chosen debt it settles. */
+    private purposes(person: Person) {
+        const {debts, paid, currency} = this;
+        const vars = {name: isolate(person.name)};
+        const [repay, start]: [MessageKey, MessageKey] =
+            this.way === 'received'
+                ? ['purpose.they_repay', 'purpose.borrow']
+                : ['purpose.you_repay', 'purpose.lend'];
+        const others = debts.filter((b) => b.currency !== currency);
+        const repays = (code: string) =>
+            debts.length === 1
+                ? t(repay, vars)
+                : t('purpose.which', {what: t(repay, vars), currency: `\u2066${code}\u2069`});
+        const choices: Array<[string, string]> = others.map((b) => [b.currency, repays(b.currency)]);
+        choices.push(['same', debts.length > others.length ? repays(currency) : t(start, vars)]);
+        return html`<span class="name" id="purpose-name">${t('purpose.title')}</span>
+            <div class="field seg up" role="radiogroup" aria-labelledby="purpose-name" data-testid="purpose">
+                ${choices.map(([value, text]) =>
+                    this.radio('purpose', value, text, this.purpose === value, () => void this.choose(value)),
+                )}
+            </div>
+            ${paid ? this.settling(paid) : nothing}`;
+    }
+
+    private async choose(purpose: string) {
+        this.purpose = purpose;
+        await this.updateComplete;
+        if (!this.typedSettles) this.settlesInput?.focus();
+    }
+
+    private settling(paid: Balance) {
+        const {typedSettles: typed, draft, record} = this;
+        const wrong = isUnclear(typed, paid.currency);
+        const more = draft && problemWith(record.entries, draft, record.cancelled) === 'settles_too_much';
+        return html`<label class="name" for="settles">
+                ${t('purpose.how_much', {amount: moneyText({...paid, minor: Math.abs(paid.minor)})})}
+            </label>
+            <div class="field money">
+                <input
+                    id="settles"
+                    data-testid="settles"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    placeholder="0"
+                    .value=${typed}
+                    @focus=${this.showSettles}
+                    @input=${(e: Event) => {
+                        this.typedSettles = (e.target as HTMLInputElement).value;
+                    }}
+                />
+                <span class="currency">${paid.currency}</span>
+            </div>
+            ${
+                wrong || more
+                    ? html`<p class="problem" role="status" data-testid="settles-problem">
+                          ${t(wrong ? 'entry.unclear' : 'entry.too_much')}
+                      </p>`
+                    : nothing
+            }`;
     }
 
     private details() {
@@ -377,6 +508,7 @@ export class EntryPage extends LocalizedElement {
                 @mk-close=${this.closeStep}
                 @mk-person=${(e: CustomEvent<Person>) => {
                     this.person = e.detail;
+                    this.askAgain();
                     void this.show('form');
                 }}
             ></mk-pick-person>`;
@@ -387,7 +519,10 @@ export class EntryPage extends LocalizedElement {
                 .yours=${[...new Set([...currenciesUsed(this.record.entries), this.phoneCurrency])]}
                 @mk-close=${this.closeStep}
                 @mk-currency=${(e: CustomEvent<string>) => {
-                    this.picked = e.detail;
+                    if (e.detail !== this.currency) {
+                        this.picked = e.detail;
+                        this.askAgain();
+                    }
                     void this.show('form');
                 }}
             ></mk-pick-currency>`;
@@ -438,6 +573,7 @@ export class EntryPage extends LocalizedElement {
                     ],
                     (v) => {
                         this.way = v;
+                        this.askAgain();
                     },
                 )}
                 ${this.radios(
@@ -450,6 +586,7 @@ export class EntryPage extends LocalizedElement {
                     ],
                     (v) => {
                         this.kind = v;
+                        this.askAgain();
                     },
                 )}
                 <div class="field money">
@@ -476,7 +613,9 @@ export class EntryPage extends LocalizedElement {
                     </button>
                 </div>
                 ${isUnclear(this.typed, this.currency) ? html`<p class="problem" role="status" data-testid="unclear">${t('entry.unclear')}</p>` : nothing}
-                ${entry ? this.sentences(entry) : nothing} ${this.details()}
+                ${this.asks && this.typed.trim() ? this.purposes(person) : nothing}
+                ${entry ? this.sentences(entry) : nothing}
+                ${this.paid ? html`<p class="hint rate">${t('purpose.hint')}</p>` : nothing} ${this.details()}
                 ${
                     this.old
                         ? html`<button
