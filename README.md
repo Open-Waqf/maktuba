@@ -64,4 +64,4 @@ real entries in it.
 
 ## Licence
 
-[PolyForm Perimeter 1.0.1](LICENSE). Free to use, also at work. You may not offer a competing app made from this code.
+[PolyForm Noncommercial 1.0.0](LICENSE). Free to use, change and share. You may not sell it, or use the code for business.
