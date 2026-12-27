@@ -74,7 +74,7 @@ describe('sentences', () => {
     });
     it('says it in Arabic, as approved', () => {
         applyLocale('ar');
-        expect(say('debt', 1)[0]).toBe('لك دَين عند Aunt Khadija: 1 500 EUR');
+        expect(say('debt', 1)[0]).toBe('لك عند Aunt Khadija: 1 500 EUR');
         expect(say('debt', -1)[0]).toBe('عليك دَين لصالح Aunt Khadija: 1 500 EUR');
         expect(say('amanah', -1)[0]).toBe('عندك أمانة من Aunt Khadija: 1 500 EUR');
         expect(say('amanah', 1)[0]).toBe('لك أمانة عند Aunt Khadija: 1 500 EUR');
@@ -95,7 +95,7 @@ describe('sentences', () => {
             'Youssef returns 300 EUR to you',
         ]);
         applyLocale('ar');
-        expect(bare(groupSentence('Youssef', [eur, mad]))).toBe('لك دَين عند Youssef: 300 EUR و 2 000 MAD');
+        expect(bare(groupSentence('Youssef', [eur, mad]))).toBe('لك عند Youssef: 300 EUR و 2 000 MAD');
         expect(all()).toEqual([
             'سداد من Youssef: 300 EUR',
             'سداد إلى Youssef: 300 EUR',
