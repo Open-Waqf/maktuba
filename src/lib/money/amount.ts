@@ -54,6 +54,11 @@ export function parseAmount(typed: string, currency: string): Money | null {
     return {minor, currency, decimals};
 }
 
+/** Typed something that is not an amount. Quiet while it can still become one ("0", "12."). */
+export const isUnclear = (typed: string, currency: string): boolean =>
+    !/^[0\u0660]*[.,\u066b]?[0\u0660]*$|^[^.,\u066b]*\d[.,\u066b]$/.test(typed.trim()) &&
+    !parseAmount(typed, currency);
+
 /** "1 500" or "1 500.50": spaces that do not break the line, decimals only when there are some. */
 export function formatNumber({minor, decimals}: Pick<Money, 'minor' | 'decimals'>): string {
     const digits = String(Math.abs(minor)).padStart(decimals + 1, '0');

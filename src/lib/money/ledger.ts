@@ -57,8 +57,10 @@ export interface Ledger {
 /** The ids of the entries that were cancelled. */
 export type Cancelled = ReadonlySet<string>;
 const NONE: Cancelled = new Set();
-/** Forgiving is final, so a damaged file cannot take it back either. */
-const isCancelled = (e: Entry, cancelled: Cancelled) => e.type === 'movement' && cancelled.has(e.id);
+/** A debt I forgave. It can never be taken back. */
+export const isFinal = (e: Entry): boolean => e.type === 'forgiveness' && e.by === 'me';
+/** Not for what is final, so a damaged file cannot take it back either. */
+const isCancelled = (e: Entry, cancelled: Cancelled) => !isFinal(e) && cancelled.has(e.id);
 
 /** The part of an entry that changes the balance. */
 const counted = (e: Entry): Money => (e.type === 'movement' ? (e.settles ?? e.amount) : e.amount);
@@ -216,7 +218,7 @@ function goodDate(date: string): boolean {
     return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(date);
 }
 
-/** Only what still counts can be corrected or cancelled, and forgiving is final. */
+/** Only a movement that still counts can be corrected. */
 export const canCorrect = (entries: readonly Entry[], entry: Entry, cancelled: Cancelled): boolean =>
     entry.type === 'movement' && !families(entries, cancelled).struck(entry);
 

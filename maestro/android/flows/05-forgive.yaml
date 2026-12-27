@@ -1,0 +1,34 @@
+# Forgive a part of a debt with the real keyboard, and find it after a restart.
+# What is left (500 - 100) reads the same in every language.
+# Starts from the person left by 04-notes.yaml (500 owed to the owner).
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "group-owedToMe"
+    timeout: 20000
+- tapOn: "Karim.*"
+- tapOn:
+    id: "forgive"
+- tapOn:
+    id: "forgive-part"
+- inputText: "100"
+- assertVisible:
+    id: "after"
+- tapOn:
+    id: "forgive-save"
+- assertVisible: "(?s).*400.*"
+# Android writes the page's storage to disk a few seconds later. The "saved" line stays 8 s.
+- extendedWaitUntil:
+    notVisible:
+      id: "saved"
+    timeout: 15000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "group-owedToMe"
+    timeout: 20000
+- tapOn: "Karim.*"
+- assertVisible: "(?s).*400.*"

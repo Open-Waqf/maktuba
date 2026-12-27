@@ -8,3 +8,4 @@ appId: ${APP_ID}
 - runFlow: flows/02-entry.yaml
 - runFlow: flows/03-person.yaml
 - runFlow: flows/04-notes.yaml
+- runFlow: flows/05-forgive.yaml

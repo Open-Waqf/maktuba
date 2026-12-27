@@ -2,14 +2,14 @@ import {css, html, nothing} from 'lit';
 import {customElement, property, query, state} from 'lit/decorators.js';
 import {dayText, today} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
-import {formatNumber, parseAmount} from '../lib/money/amount';
-import type {Kind, Movement, Way} from '../lib/money/entry';
-import {type Balance, type Cancelled, ledger, problemWith} from '../lib/money/ledger';
+import {formatNumber, isUnclear, parseAmount} from '../lib/money/amount';
+import type {Entry, Kind, Movement, Way} from '../lib/money/entry';
+import {type Balance, type Cancelled, problemWith} from '../lib/money/ledger';
 import {type Change, currenciesUsed, type Person, type RecordView} from '../lib/record';
-import {balanceSentence, isolate, nothingSentence} from '../lib/sentences';
+import {isolate, nothingSentence, sentenceAfter} from '../lib/sentences';
 import './pick-currency';
 import './pick-person';
-import {closeIcon, downIcon, initial, LocalizedElement, screenStyles} from './ui';
+import {cancelSheet, closeIcon, downIcon, initial, LocalizedElement, moneyStyles, screenStyles} from './ui';
 
 const NOTE_MAX = 500;
 
@@ -29,6 +29,7 @@ const same = (a: Movement, b: Movement): boolean =>
 export class EntryPage extends LocalizedElement {
     static styles = [
         screenStyles,
+        moneyStyles,
         css`
             .change {
                 flex: none;
@@ -73,66 +74,6 @@ export class EntryPage extends LocalizedElement {
                 background: var(--accent);
                 color: var(--on-accent);
                 font-weight: 700;
-            }
-            .money {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                padding: 6px 12px;
-                border: 1.5px solid var(--field-line);
-                border-radius: var(--round-m);
-                background: var(--card);
-            }
-            .money:focus-within {
-                border-color: var(--accent);
-                box-shadow: 0 0 0 3px var(--soft);
-            }
-            .money input {
-                flex: 1;
-                min-width: 0;
-                min-height: 44px;
-                padding: 0;
-                border: 0;
-                outline: none;
-                background: none;
-                font-size: var(--size-xl);
-                font-weight: 800;
-                direction: ltr;
-            }
-            :host-context([dir='rtl']) .money input {
-                text-align: right;
-            }
-            .money input::placeholder {
-                color: var(--muted);
-                opacity: 1;
-            }
-            .currency {
-                flex: none;
-                display: flex;
-                align-items: center;
-                gap: 2px;
-                min-height: 44px;
-                padding: 0 6px 0 10px;
-                border: 0;
-                border-radius: var(--round-s);
-                background: var(--soft);
-                color: var(--accent);
-                font-size: var(--size-s);
-                font-weight: 700;
-            }
-            .after {
-                margin-bottom: 12px;
-                padding: 10px 12px;
-                border-radius: var(--round-m);
-                background: var(--soft);
-                font-weight: 600;
-                overflow-wrap: anywhere;
-            }
-            .after small {
-                display: block;
-                font-size: var(--size-xs);
-                font-weight: 400;
-                color: var(--muted);
             }
             .cancel {
                 display: block;
@@ -326,16 +267,13 @@ export class EntryPage extends LocalizedElement {
     }
 
     /** What a list of entries says about the balance this entry belongs to. */
-    private say(entry: Movement, entries: Parameters<typeof ledger>[0], cancelled: Cancelled) {
-        const name = this.nameOf(entry.person);
-        const {kind, amount} = entry;
-        const b = ledger(entries, cancelled).balances.find(
-            (x) => x.person === entry.person && x.kind === kind && x.currency === amount.currency,
-        );
-        if (b) return balanceSentence(name, b);
-        const nothing = nothingSentence(kind, amount.currency);
+    private say({person, kind, amount}: Movement, entries: readonly Entry[], cancelled: Cancelled) {
+        const name = this.nameOf(person);
+        const {currency} = amount;
+        const said = sentenceAfter(name, {person, kind, currency}, entries, cancelled);
         // "Between you" is only clear while there is one person on the screen.
-        return this.old && this.old.person !== this.person?.id ? `${isolate(name)}: ${nothing}` : nothing;
+        const other = this.old && this.old.person !== this.person?.id;
+        return other && said === nothingSentence(kind, currency) ? `${isolate(name)}: ${said}` : said;
     }
 
     private nameOf(person: string): string {
@@ -362,15 +300,6 @@ export class EntryPage extends LocalizedElement {
                 <span>${t('entry.after', {what: this.say(e, all, cancelled)})}</span>
                 <small>${t('entry.now', {what: this.say(e, entries, cancelled)})}</small>
             </div>`,
-        );
-    }
-
-    /** Typed something that is not an amount. Quiet while it can still become one ("0", "12."). */
-    private get unclear(): boolean {
-        const text = this.typed.trim();
-        return (
-            !/^[0\u0660]*[.,\u066b]?[0\u0660]*$|^[^.,\u066b]*\d[.,\u066b]$/.test(text) &&
-            !parseAmount(text, this.currency)
         );
     }
 
@@ -546,7 +475,7 @@ export class EntryPage extends LocalizedElement {
                         ${this.currency} ${downIcon}
                     </button>
                 </div>
-                ${this.unclear ? html`<p class="problem" role="status" data-testid="unclear">${t('entry.unclear')}</p>` : nothing}
+                ${isUnclear(this.typed, this.currency) ? html`<p class="problem" role="status" data-testid="unclear">${t('entry.unclear')}</p>` : nothing}
                 ${entry ? this.sentences(entry) : nothing} ${this.details()}
                 ${
                     this.old
@@ -582,20 +511,12 @@ export class EntryPage extends LocalizedElement {
 
     private cancelling(old: Movement) {
         const {entries, cancelled} = this.record;
-        return html`<dialog id="cancel-sheet" aria-labelledby="cancel-title" data-testid="cancel-sheet">
-            <h2 id="cancel-title">${t('cancel.title')}</h2>
-            <p>${t('cancel.stays')}</p>
-            <div class="after" data-testid="cancel-after">
-                <span>${t('cancel.after', {what: this.say(old, entries, new Set([...cancelled, old.id]))})}</span>
-                <small>${t('entry.now', {what: this.say(old, entries, cancelled)})}</small>
-            </div>
-            <button class="btn" id="cancel-keep" data-testid="cancel-keep" @click=${() => this.cancelSheet?.close()}>
-                ${t('cancel.keep')}
-            </button>
-            <button class="btn ghost" id="cancel-yes" data-testid="cancel-yes" @click=${() => this.cancel(old)}>
-                ${t('cancel.yes')}
-            </button>
-        </dialog>`;
+        return cancelSheet({
+            after: this.say(old, entries, new Set([...cancelled, old.id])),
+            now: this.say(old, entries, cancelled),
+            keep: () => this.cancelSheet?.close(),
+            yes: () => this.cancel(old),
+        });
     }
 
     /** "Close" on a list goes back one step, and must not close the whole entry. */

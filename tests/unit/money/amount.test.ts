@@ -1,5 +1,12 @@
 import {describe, expect, it} from 'vitest';
-import {add, formatMoney, MAX_MINOR, parseAmount, withDecimals} from '../../../src/lib/money/amount';
+import {
+    add,
+    formatMoney,
+    isUnclear,
+    MAX_MINOR,
+    parseAmount,
+    withDecimals,
+} from '../../../src/lib/money/amount';
 import {CURRENCIES, currencyName, decimalsOf} from '../../../src/lib/money/currencies';
 
 const minor = (typed: string, currency = 'EUR') => parseAmount(typed, currency)?.minor ?? null;
@@ -89,5 +96,16 @@ describe('currencies', () => {
         expect(currencyName('MAD', 'en')).toBe('Moroccan Dirham');
         expect(currencyName('MAD', 'ar')).toBe('درهم مغربي');
         expect(currencyName('??', 'en')).toBe('??');
+    });
+});
+
+describe('isUnclear', () => {
+    it('is quiet for an amount, and for one still being typed', () => {
+        for (const text of ['', ' ', '0', '0.', '0,0', '12.', '12', '1 500', '\u0661\u0662\u066b\u0665'])
+            expect(isUnclear(text, 'EUR'), text).toBe(false);
+    });
+    it('speaks for what can only be a mistake', () => {
+        for (const text of ['1,500', 'abc', '1.234', '-5', '1..2'])
+            expect(isUnclear(text, 'EUR'), text).toBe(true);
     });
 });

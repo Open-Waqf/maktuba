@@ -46,8 +46,8 @@ export interface Add {
     readonly full?: Balance;
 }
 
-/** What the last tap on Save did. The entry is the one that "Correct" opens. */
-export type Saved = {readonly entry: Movement} | 'cancelled' | null;
+/** What the last tap on Save did. The entry is the one that "Correct" opens; a forgiven debt has none. */
+export type Saved = {readonly entry: Movement} | 'forgiven' | 'cancelled' | null;
 
 /** The short line after a save. */
 export const savedLine = (saved: Saved, correct: (entry: Movement) => void) =>
@@ -55,7 +55,7 @@ export const savedLine = (saved: Saved, correct: (entry: Movement) => void) =>
         ? html`<div class="saved" role="status" id="saved" data-testid="saved">
               <span>${t(saved === 'cancelled' ? 'home.cancelled' : 'home.saved')}</span>
               ${
-                  saved === 'cancelled'
+                  typeof saved === 'string'
                       ? nothing
                       : html`<button id="saved-correct" data-testid="saved-correct" @click=${() => correct(saved.entry)}>
                             ${t('home.correct')}
@@ -63,6 +63,71 @@ export const savedLine = (saved: Saved, correct: (entry: Movement) => void) =>
               }
           </div>`
         : nothing;
+
+/** The question before cancelling an entry. The page opens it with `showModal`. */
+export const cancelSheet = (ask: {after: string; now: string; keep: () => void; yes: () => void}) =>
+    html`<dialog id="cancel-sheet" aria-labelledby="cancel-title" data-testid="cancel-sheet">
+        <h2 id="cancel-title">${t('cancel.title')}</h2>
+        <p>${t('cancel.stays')}</p>
+        <div class="after" data-testid="cancel-after">
+            <span>${t('cancel.after', {what: ask.after})}</span>
+            <small>${t('entry.now', {what: ask.now})}</small>
+        </div>
+        <button class="btn" id="cancel-keep" data-testid="cancel-keep" @click=${ask.keep}>${t('cancel.keep')}</button>
+        <button class="btn ghost" id="cancel-yes" data-testid="cancel-yes" @click=${ask.yes}>
+            ${t('cancel.yes')}
+        </button>
+    </dialog>`;
+
+/** The field for an amount, with its currency. */
+export const moneyStyles = css`
+    .money {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        border: 1.5px solid var(--field-line);
+        border-radius: var(--round-m);
+        background: var(--card);
+    }
+    .money:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--soft);
+    }
+    .money input {
+        flex: 1;
+        min-width: 0;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: none;
+        font-size: var(--size-xl);
+        font-weight: 800;
+        direction: ltr;
+    }
+    :host-context([dir='rtl']) .money input {
+        text-align: right;
+    }
+    .money input::placeholder {
+        color: var(--muted);
+        opacity: 1;
+    }
+    .currency {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        min-height: 44px;
+        padding: 0 6px 0 10px;
+        border: 0;
+        border-radius: var(--round-s);
+        background: var(--soft);
+        color: var(--accent);
+        font-size: var(--size-s);
+        font-weight: 700;
+    }
+`;
 
 /** The parts every screen is made of, from the approved mockup. Nothing tappable is under 44 px. */
 export const screenStyles = css`
@@ -238,6 +303,41 @@ export const screenStyles = css`
         background: var(--warn-bg);
         color: var(--warn);
         font-size: var(--size-s);
+    }
+    .after {
+        margin-bottom: 12px;
+        padding: 10px 12px;
+        border-radius: var(--round-m);
+        background: var(--soft);
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+    .after small {
+        display: block;
+        font-size: var(--size-xs);
+        font-weight: 400;
+        color: var(--muted);
+    }
+    .open {
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: var(--round-m);
+        background: var(--card);
+        font-weight: 700;
+        overflow-wrap: anywhere;
+    }
+    .open p {
+        margin: 0;
+    }
+    .open p + p {
+        margin-top: 6px;
+    }
+    .quiet {
+        min-height: 44px;
+        padding: 0 14px;
+        border: 0;
+        background: none;
+        color: var(--muted);
     }
     .badge {
         flex: none;

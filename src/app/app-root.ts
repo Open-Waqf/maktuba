@@ -4,6 +4,8 @@ import {decimalsOf} from '../lib/money/currencies';
 import {type Change, type Person, settleDoubts, view} from '../lib/record';
 import type {EntryPage} from './entry-page';
 import './entry-page';
+import type {ForgivePage} from './forgive-page';
+import './forgive-page';
 import type {HomePage} from './home-page';
 import './home-page';
 import type {Movement} from '../lib/money/entry';
@@ -50,6 +52,8 @@ export class AppRoot extends LocalizedElement {
     /** What is being changed about that person. */
     @state() private editing: 'about' | 'agreed' | null = null;
     @state() private writing: Writing | null = null;
+    /** The debt being forgiven, of the person whose page is open. */
+    @state() private forgiving: Balance | null = null;
     @state() private saved: Saved = null;
     @state() private unfolded = false;
     /** How far each page was scrolled, to come back to the same place. */
@@ -63,6 +67,7 @@ export class AppRoot extends LocalizedElement {
     @query('mk-person-page') private page!: PersonPage | null;
     @query('mk-person-form') private form!: PersonForm | null;
     @query('mk-entry') private entry!: EntryPage | null;
+    @query('mk-forgive') private forgive!: ForgivePage | null;
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -84,6 +89,10 @@ export class AppRoot extends LocalizedElement {
         onBackButton(() => {
             if (this.entry) {
                 this.entry.back();
+                return true;
+            }
+            if (this.forgive) {
+                this.forgive.back();
                 return true;
             }
             if (this.form) {
@@ -119,10 +128,21 @@ export class AppRoot extends LocalizedElement {
     }
 
     private async keep(e: CustomEvent<Change[]>) {
-        if (this.saving || !this.writing || !(await this.store(e.detail))) return;
+        if (this.saving || !(this.writing || this.forgiving) || !(await this.store(e.detail))) return;
         this.stopWriting();
         const entry = e.detail.find((c) => c.type === 'movement');
-        this.saved = entry ? {entry} : 'cancelled';
+        const forgiven = e.detail.some((c) => c.type === 'forgiveness');
+        this.say(entry ? {entry} : forgiven ? 'forgiven' : 'cancelled');
+    }
+
+    /** From the person page: the question is already closed, and the page stays. */
+    private async cancel(e: CustomEvent<Change[]>) {
+        this.saved = null;
+        if (!this.saving && (await this.store(e.detail))) this.say('cancelled');
+    }
+
+    private say(saved: Saved) {
+        this.saved = saved;
         clearTimeout(this.savedTimer);
         this.savedTimer = window.setTimeout(() => {
             this.saved = null;
@@ -131,6 +151,7 @@ export class AppRoot extends LocalizedElement {
 
     private stopWriting() {
         this.writing = null;
+        this.forgiving = null;
         this.failed = false;
         void this.scrollBack();
     }
@@ -140,6 +161,13 @@ export class AppRoot extends LocalizedElement {
         this.saved = null;
         this.failed = false;
         this.writing = {person: null, old: null, full: null, ...writing};
+    }
+
+    private edit(e: CustomEvent<'about' | 'agreed'>) {
+        this.forgiving = null;
+        this.saved = null;
+        this.failed = false;
+        this.editing = e.detail;
     }
 
     private get scroller(): Element | null {
@@ -171,6 +199,16 @@ export class AppRoot extends LocalizedElement {
                 @mk-close=${this.stopWriting}
                 @mk-save=${this.keep}
             ></mk-entry>`;
+        if (person && this.forgiving)
+            return html`<mk-forgive
+                .record=${record}
+                .person=${person}
+                .balance=${this.forgiving}
+                .failed=${this.failed}
+                @mk-close=${this.stopWriting}
+                @mk-save=${this.keep}
+                @mk-edit=${this.edit}
+            ></mk-forgive>`;
         if (person && this.editing)
             return html`<mk-person-form
                 .record=${record}
@@ -189,10 +227,13 @@ export class AppRoot extends LocalizedElement {
                 .person=${person}
                 .saved=${saved}
                 .failed=${this.failed}
-                @mk-edit=${(e: CustomEvent<'about' | 'agreed'>) => {
+                @mk-edit=${this.edit}
+                @mk-cancel=${this.cancel}
+                @mk-forgive=${(e: CustomEvent<Balance>) => {
+                    this.remember();
                     this.saved = null;
                     this.failed = false;
-                    this.editing = e.detail;
+                    this.forgiving = e.detail;
                 }}
                 @mk-person-save=${this.keepPerson}
                 @mk-close=${() => {

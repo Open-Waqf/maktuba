@@ -2,6 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {dayInMonth, dayText, monthText, toDay} from '../../src/lib/day';
 import {applyLocale} from '../../src/lib/i18n';
 import {parseAmount} from '../../src/lib/money/amount';
+import type {Entry} from '../../src/lib/money/entry';
 import {cleanName, fold, matches} from '../../src/lib/search';
 import {
     balanceSentence,
@@ -9,6 +10,7 @@ import {
     fullSentence,
     groupSentence,
     nothingSentence,
+    sentenceAfter,
 } from '../../src/lib/sentences';
 
 beforeEach(() => {
@@ -105,5 +107,35 @@ describe('sentences', () => {
     it('a name typed with {{amount}} in it stays as typed', () => {
         const b = {...parseAmount('5', 'EUR')!, kind: 'debt' as const};
         expect(bare(balanceSentence('{{amount}}', b))).toBe('{{amount}} owes you 5 EUR');
+    });
+});
+
+describe('sentenceAfter', () => {
+    const owed: Entry = {
+        type: 'forgiveness',
+        id: 'f',
+        person: 'p',
+        date: '2026-12-02',
+        by: 'them',
+        amount: {minor: 20000, currency: 'EUR', decimals: 2},
+    };
+    const loan: Entry = {
+        type: 'movement',
+        id: 'l',
+        person: 'p',
+        date: '2026-12-01',
+        way: 'received',
+        kind: 'debt',
+        amount: {minor: 20000, currency: 'EUR', decimals: 2},
+    };
+    const about = {person: 'p', kind: 'debt', currency: 'EUR'} as const;
+    // Same person and currency, but an amanah: another balance.
+    const kept: Entry = {...loan, id: 'k', kind: 'amanah'};
+    const said = (gone: string[]) =>
+        sentenceAfter('Samir', about, [kept, loan, owed], new Set(gone)).replace(/[\u2066-\u2069]/g, '');
+    it('says what is open, or that nothing is', () => {
+        applyLocale('en');
+        expect(said([])).toBe('No debt between you in EUR');
+        expect(said(['f'])).toBe('You owe Samir 200\u00a0EUR');
     });
 });

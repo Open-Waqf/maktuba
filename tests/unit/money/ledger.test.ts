@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {formatMoney, type Money, parseAmount} from '../../../src/lib/money/amount';
 import type {Entry, Forgiveness, Movement} from '../../../src/lib/money/entry';
-import {type Balance, canCorrect, ledger, problemWith, totals} from '../../../src/lib/money/ledger';
+import {type Balance, canCorrect, isFinal, ledger, problemWith, totals} from '../../../src/lib/money/ledger';
 
 // The numbers in the test names are those of the table the owner approved on 27 December 2026.
 
@@ -303,6 +303,7 @@ describe('thousands of random histories', () => {
                     gone.add(cut.id);
                     effect(cut, -1);
                 }
+                if (cut?.type === 'forgiveness') gone.add(cut.id);
                 const currency = ['EUR', 'MAD', 'JPY'][pick(3)]!;
                 const person = ['a', 'b'][pick(2)]!;
                 const date = `2026-12-${String(1 + pick(9)).padStart(2, '0')}`;
@@ -419,6 +420,18 @@ describe('cancelling', () => {
         expect(canCorrect(all, all[1]!, new Set())).toBe(false);
         expect(cut(all, all[1]!).balances).toEqual(['they owe 300 EUR']);
         expect(cut(all, all[1]!).lines[1]).toBe('false false forgiven_by_me');
+    });
+    it('forgiven by them is only my note of it: it can be cancelled, not corrected', () => {
+        const all = [received('500 EUR'), forgive('200 EUR', {by: 'them'})];
+        expect(all.map(isFinal)).toEqual([false, false]);
+        expect(isFinal(forgive('1 EUR'))).toBe(true);
+        expect(canCorrect(all, all[1]!, new Set())).toBe(false);
+        const after = cut(all, all[1]!);
+        expect(after.balances).toEqual(['I owe 500 EUR']);
+        expect(after.lines[1]).toBe('true true forgiven_by_them');
+        // What was taken back can be forgiven again, all of it and no more.
+        expect(problemWith(all, forgive('500 EUR', {by: 'them'}))).toBe('forgives_too_much');
+        expect(problemWith(all, forgive('500 EUR', {by: 'them'}), after.cancelled)).toBeNull();
     });
     it('forgiving looks at what is owed without the cancelled entries', () => {
         const all = [gave('100 EUR'), gave('100 EUR')];

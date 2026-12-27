@@ -24,7 +24,10 @@ export interface Movement {
     readonly replaces?: string;
 }
 
-/** A debt let go, whole or in part. Final: it cannot be corrected. */
+/**
+ * A debt let go, whole or in part. It cannot be corrected. Mine is my word, so it is final. Theirs
+ * is only my note of what they said: if I noted it wrongly, it can be cancelled.
+ */
 export interface Forgiveness {
     readonly type: 'forgiveness';
     readonly id: string;
@@ -39,7 +42,7 @@ export interface Forgiveness {
 export interface Cancellation {
     readonly type: 'cancellation';
     readonly id: string;
-    /** The id of the entry that no longer counts. Never a forgiveness: that is final. */
+    /** The id of the entry that no longer counts. Never a debt I forgave: that is final. */
     readonly cancels: string;
 }
 

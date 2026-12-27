@@ -2,8 +2,8 @@
 // person being a man or a woman, and no full stop after an amount (it reads like a decimal).
 import {getLocale, t} from './i18n';
 import {formatMoney, type Money} from './money/amount';
-import type {Kind} from './money/entry';
-import type {Balance} from './money/ledger';
+import type {Entry, Kind} from './money/entry';
+import {type Balance, type Cancelled, ledger} from './money/ledger';
 
 /** Keeps a name in its own direction, so "Karim (work)" is not turned around in Arabic. */
 export const isolate = (text: string): string => `\u2068${text}\u2069`;
@@ -38,6 +38,19 @@ function say(name: string, b: Side, amount: string): string {
 /** "No debt between you in EUR" */
 export const nothingSentence = (kind: Kind, currency: string): string =>
     t(kind === 'debt' ? 'say.no_debt' : 'say.nothing_kept', {currency: `\u2066${currency}\u2069`});
+
+/** What a list of entries says about one balance: how much is open, or that nothing is. */
+export function sentenceAfter(
+    name: string,
+    {person, kind, currency}: Pick<Balance, 'person' | 'kind' | 'currency'>,
+    entries: readonly Entry[],
+    cancelled: Cancelled,
+): string {
+    const b = ledger(entries, cancelled).balances.find(
+        (x) => x.person === person && x.kind === kind && x.currency === currency,
+    );
+    return b ? balanceSentence(name, b) : nothingSentence(kind, currency);
+}
 
 /** The same without the name, for a list that already shows it: "You keep 20 000 MAD". */
 export function balanceShort(b: Side): string {

@@ -1,10 +1,12 @@
 import {css, html, nothing} from 'lit';
-import {customElement, property, query} from 'lit/decorators.js';
+import {customElement, property, query, state} from 'lit/decorators.js';
 import {dayInMonth, dayText, monthText} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatMoney} from '../lib/money/amount';
-import type {Balance, Line, Word} from '../lib/money/ledger';
+import type {Forgiveness} from '../lib/money/entry';
+import {type Balance, isFinal, type Line, type Word} from '../lib/money/ledger';
 import {
+    type Change,
     dialable,
     GROUPS,
     type Group,
@@ -14,11 +16,12 @@ import {
     type Person,
     type RecordView,
 } from '../lib/record';
-import {fullSentence, groupSentence} from '../lib/sentences';
+import {balanceSentence, fullSentence, groupSentence, sentenceAfter} from '../lib/sentences';
 import {dial} from './native';
 import {
     type Add,
     backIcon,
+    cancelSheet,
     forwardIcon,
     LocalizedElement,
     phoneIcon,
@@ -36,8 +39,8 @@ const WORD: Record<Word, MessageKey> = {
     returned: 'word.returned',
     left_with_them: 'word.left_with_them',
     got_back: 'word.got_back',
-    forgiven_by_me: 'word.forgiven',
-    forgiven_by_them: 'word.forgiven',
+    forgiven_by_me: 'word.forgiven_by_me',
+    forgiven_by_them: 'word.forgiven_by_them',
 };
 
 /** One person: what is open, and everything that happened. */
@@ -126,20 +129,6 @@ export class PersonPage extends LocalizedElement {
             .switch[aria-checked='true'] span::before {
                 margin-inline-start: auto;
             }
-            .open {
-                padding: 12px 14px;
-                border: 1px solid var(--line);
-                border-radius: var(--round-m);
-                background: var(--card);
-                font-weight: 700;
-                overflow-wrap: anywhere;
-            }
-            .open p {
-                margin: 0;
-            }
-            .open p + p {
-                margin-top: 6px;
-            }
             .line {
                 display: block;
             }
@@ -162,7 +151,7 @@ export class PersonPage extends LocalizedElement {
                 display: flex;
                 gap: 8px;
             }
-            .two .btn {
+            .two > * {
                 flex: 1;
             }
         `,
@@ -173,12 +162,18 @@ export class PersonPage extends LocalizedElement {
     @property({attribute: false}) saved: Saved = null;
     /** The last tap on the switch could not be saved. */
     @property({type: Boolean}) failed = false;
+    /** What the list of balances is asked for. */
+    @state() private choosing: 'pay' | 'forgive' | 'forgiven' = 'pay';
+    /** The line "forgiven by them" that was tapped. */
+    @state() private wrong: Forgiveness | null = null;
     @query('#which-sheet') private sheet!: HTMLDialogElement | null;
+    @query('#cancel-sheet') private cancelSheet!: HTMLDialogElement | null;
     @query('#doubtful-sheet') private doubtfulSheet!: HTMLDialogElement;
 
     /** Back closes the list of balances, then the page. */
     back(): void {
         if (this.sheet?.open) this.sheet.close();
+        else if (this.cancelSheet?.open) this.cancelSheet.close();
         else if (this.doubtfulSheet.open) this.doubtfulSheet.close();
         else this.tell('mk-close');
     }
@@ -187,8 +182,59 @@ export class PersonPage extends LocalizedElement {
         return this.record.ledger.balances.filter((b) => b.person === this.person.id);
     }
 
-    private pay(full: Balance) {
-        this.tell<Add>('mk-add', {person: this.person, full});
+    /** The balances the open question is about. Forgiving is only for debts. */
+    private choices(what = this.choosing): Balance[] {
+        if (what === 'pay') return this.balances;
+        const group = what === 'forgive' ? 'owedToMe' : 'iOwe';
+        return this.balances.filter((b) => groupOf(b) === group);
+    }
+
+    /** One balance: straight to the form. Several: ask which one. */
+    private async choose(what: typeof this.choosing) {
+        this.choosing = what;
+        const [first, ...rest] = this.choices();
+        if (first && !rest.length) return this.go(first);
+        await this.updateComplete;
+        this.sheet?.showModal();
+    }
+
+    private go(balance: Balance) {
+        if (this.choosing === 'pay') this.tell<Add>('mk-add', {person: this.person, full: balance});
+        else this.tell('mk-forgive', balance);
+    }
+
+    private async askCancel(entry: Forgiveness) {
+        this.wrong = entry;
+        await this.updateComplete;
+        this.cancelSheet?.showModal();
+    }
+
+    private cancelling({id, person, amount}: Forgiveness) {
+        const {entries, cancelled} = this.record;
+        const balance = {person, kind: 'debt', currency: amount.currency} as const;
+        const say = (gone: typeof cancelled) => sentenceAfter(this.person.name, balance, entries, gone);
+        return cancelSheet({
+            after: say(new Set([...cancelled, id])),
+            now: say(cancelled),
+            keep: () => this.cancelSheet?.close(),
+            yes: () => {
+                this.cancelSheet?.close();
+                const change: Change = {type: 'cancellation', id: crypto.randomUUID(), cancels: id};
+                this.tell<Change[]>('mk-cancel', [change]);
+            },
+        });
+    }
+
+    /** Quiet, under the two buttons: letting go of a debt, in the direction it is owed. */
+    private forgiving() {
+        const link = (what: 'forgive' | 'forgiven', key: MessageKey) =>
+            this.choices(what).length
+                ? html`<button class="quiet" id=${what} data-testid=${what} @click=${() => void this.choose(what)}>
+                      ${t(key)}
+                  </button>`
+                : nothing;
+        const links = [link('forgive', 'forgive.link'), link('forgiven', 'forgive.link_them')];
+        return links.some((l) => l !== nothing) ? html`<div class="two">${links}</div>` : nothing;
     }
 
     private open(balances: Balance[]) {
@@ -275,12 +321,12 @@ export class PersonPage extends LocalizedElement {
         })}<small>${details.join(' · ')}${note ? html` · <bdi>${note}</bdi>` : nothing}</small>`;
         return html`<li>
             ${
-                struck || entry.type !== 'movement'
+                struck || isFinal(entry)
                     ? html`<div class="item line ${struck ? 'struck' : ''}" data-testid="line">${inside}</div>`
                     : html`<button
                           class="item line"
                           data-testid="line"
-                          @click=${() => this.tell('mk-correct', entry)}
+                          @click=${() => (entry.type === 'movement' ? this.tell('mk-correct', entry) : void this.askCancel(entry))}
                       >
                           ${inside}
                       </button>`
@@ -289,15 +335,14 @@ export class PersonPage extends LocalizedElement {
     }
 
     private full(balances: Balance[]) {
-        const [first] = balances;
-        if (!first) return nothing;
+        if (!balances.length) return nothing;
         const all = (group: Group) => balances.every((b) => groupOf(b) === group);
         const label = all('iKeep') ? 'person.returned' : all('keptForMe') ? 'person.got_back' : 'person.paid';
         return html`<button
             class="btn ghost"
             id="person-full"
             data-testid="person-full"
-            @click=${() => (balances.length === 1 ? this.pay(first) : this.sheet?.showModal())}
+            @click=${() => void this.choose('pay')}
         >
             ${t(label)}
         </button>`;
@@ -351,17 +396,21 @@ export class PersonPage extends LocalizedElement {
                 )}
             </div>
             ${savedLine(this.saved, (entry) => this.tell('mk-correct', entry))}
-            <div class="foot two">
-                <button
-                    class="btn"
-                    id="person-add"
-                    data-testid="person-add"
-                    @click=${() => this.tell<Add>('mk-add', {person})}
-                >
-                    + ${t('person.entry')}
-                </button>
-                ${this.full(balances)}
+            <div class="foot">
+                <div class="two">
+                    <button
+                        class="btn"
+                        id="person-add"
+                        data-testid="person-add"
+                        @click=${() => this.tell<Add>('mk-add', {person})}
+                    >
+                        + ${t('person.entry')}
+                    </button>
+                    ${this.full(balances)}
+                </div>
+                ${this.forgiving()}
             </div>
+            ${this.wrong ? this.cancelling(this.wrong) : nothing}
             <dialog id="doubtful-sheet" aria-labelledby="doubtful-title" data-testid="doubtful-sheet">
                 <h2 id="doubtful-title">${t('doubtful.title')}</h2>
                 <p>${t('doubtful.1')}</p>
@@ -373,10 +422,10 @@ export class PersonPage extends LocalizedElement {
             <dialog id="which-sheet" aria-labelledby="which-title" data-testid="which-sheet">
                 <h2 id="which-title">${t('person.which')}</h2>
                 <ul class="list">
-                    ${balances.map(
+                    ${this.choices().map(
                         (b) => html`<li>
-                            <button class="item" data-testid="which" @click=${() => this.pay(b)}>
-                                <span class="main">${fullSentence(person.name, b)}</span>
+                            <button class="item" data-testid="which" @click=${() => this.go(b)}>
+                                <span class="main">${(this.choosing === 'pay' ? fullSentence : balanceSentence)(person.name, b)}</span>
                             </button>
                         </li>`,
                     )}
