@@ -1,0 +1,14 @@
+# The app opens on the empty home screen, also after it was closed.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "home-empty"
+    timeout: 20000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "home-empty"
+    timeout: 20000

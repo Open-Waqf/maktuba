@@ -3,53 +3,56 @@
 A private record of what you owe, what others owe you, and what you keep for other people (amanah).
 No account, no server, no internet permission.
 
-**State: not an app yet.** This folder holds a throwaway test build, "Maktuba Dev". It answers four
-questions on a real phone before any real screen is built. It holds invented data only.
+**State: being built.** The app opens on an empty home screen. It cannot save anything yet.
 
-## The four tests
+## Development
 
-| # | Question | Buttons |
-|---|---|---|
-| 1 | Can the app write an encrypted copy into a folder the owner chose once (for example Google Drive), later and without asking again? | Choose the folder, Write a copy now, Write a copy in 20 seconds, Show the folder |
-| 2 | Can a random key be locked in the phone's key store and opened only with the fingerprint or the screen lock? | Make a key and lock it, Unlock the key |
-| 3 | Does Android's own backup carry the encrypted record file, and only that file, to a fresh install? | Write the record file, Read the record file |
-| 4 | Does the phone print a page with English and Arabic correctly, or save it as PDF? | Print the sample page |
-| 5 | Is a copy still written later, when the app is closed? | Plan copies with the app closed |
+Needs Node 24 or newer. For Android: a JDK 21 and the Android SDK.
 
-## Results (27 December 2026, Moto G75 5G, Android 16)
-
-| # | Result | What was seen |
-|---|---|---|
-| 1 | Passed | A folder in Google Drive was chosen once. Two copies were written with no screen from the app, one of them 20 seconds later while the app was in the background. Each took about one second. Drive accepted "write a new file, rename the old one, rename the new one", with no double file. The right on the folder was still there when read again. |
-| 2 | Passed | A 256-bit key was locked by a key kept in the phone's trusted hardware. It came back the same after the fingerprint, in about two seconds including the touch. |
-| 3 | Passed | After a forced backup, the app was removed and installed again. The record file came back with the same content. The locked key and the folder right did not come back, as intended. |
-| 4 | Passed | The phone's print screen opened with the page and saved it as PDF. The owner checked the Arabic half: letters joined, right to left, amounts in the right order. No PDF library and no font file were needed. |
-| 5 | Passed, but late | Copies planned with Android's scheduled work, then the app closed. The one due after 15 minutes was written 28 minutes late, while the phone was in deep sleep. The one due after 2 hours was written 10 minutes late. Both worked with no app process running. |
-
-What test 5 means: a copy can be written with the app closed, but Android chooses the moment. The copy written right
-after each change, while the app is open, stays the main way. Scheduled work is a second chance only. It also adds four
-permissions (keep awake, network state, start after a reboot, foreground service). None of them is internet access.
-
-What these tests do not show yet:
-
-- A restore on a second phone, and a backup made by Android on its own schedule (test 3 forced it on the same phone).
-- Phones other than this one, and Android older than 16.
-- After a restore, the file's date is wrong (it shows 1970). The date of a copy must be stored inside the file.
-- While a file is being written, Drive reports its size as 0. The app cannot check a copy by its size right after writing.
-
-## Build
-
-Needs Node 24, a JDK 21 and the Android SDK.
-
-```
+```sh
 npm install
-npm run android:build
+npm run dev          # http://localhost:5173
+npm run check        # everything, before every commit
 ```
 
-The test build has the id `org.openwaqf.maktuba.dev` and installs next to any other app.
+`npm run check` runs, in order, and stops at the first failure:
+
+1. lint and format (Biome; `npm run format` fixes most problems)
+2. typecheck (app, tests, configs)
+3. translations (every language has every text, every text is used)
+4. unit tests with coverage (90% of `src/lib` at least)
+5. production build
+6. size budget (250 KB of JavaScript and CSS)
+7. browser tests on the build: phone and Arabic phone. Every test fails if the app tries to reach the
+   network. Accessibility (axe) is checked in light and dark.
+
+`npm run check -- --desktop` adds a wide screen.
+
+On Ubuntu 26.04, Playwright needs `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64` (`npm run check` sets it).
+
+## Android app
+
+Capacitor 9, Android 8 or newer. A phone whose WebView is older than Chrome 111 sees a short "please update
+Android System WebView" page.
+
+| Command                 | What it does                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `npm run android:run`   | Build **Maktuba Dev** and open it on the connected phone, for its main user only                    |
+| `npm run android:build` | Android unit tests, then the test app and the release app (`android/app/build/outputs/apk/`)       |
+| `npm run check:android` | Read both built apps: no internet, no permission but the fingerprint, no trackers, backup rules    |
+| `npm run test:android`  | Install Maktuba Dev and run the Maestro flows in `maestro/android/` (keep the phone unlocked)      |
+
+Maktuba Dev has its own id (`org.openwaqf.maktuba.dev`) and its own data. Tests erase that data: never put
+real entries in it.
 
 ## Where things are
 
-- `src/main.ts`, `index.html`: the test page.
-- `android/app/src/main/java/org/openwaqf/maktuba/SpikePlugin.java`: the Android side of the four tests.
-- `android/app/src/main/res/xml/backup_rules.xml`, `data_extraction_rules.xml`: what Android's backup may carry.
+- `src/lib/`: logic without a screen. `src/app/`: the screens, and `native.ts` for everything Android.
+- `android/app/src/main/java/org/openwaqf/maktuba/`: the small Android side.
+- `android/app/src/main/res/xml/`: what Android's own backup may carry. Only the encrypted record.
+- [docs/TESTING.md](docs/TESTING.md), [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md),
+  [docs/PRIVACY.md](docs/PRIVACY.md), [docs/PHONE-TESTS.md](docs/PHONE-TESTS.md).
+
+## Licence
+
+[PolyForm Perimeter 1.0.1](LICENSE). Free to use, also at work. You may not offer a competing app made from this code.

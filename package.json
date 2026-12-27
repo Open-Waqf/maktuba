@@ -2,19 +2,48 @@
   "name": "maktuba",
   "private": true,
   "version": "0.0.0",
+  "description": "A private record of what you owe, what others owe you, and what you keep for others.",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "android:build": "npm run build && cap sync android && cd android && ./gradlew assembleDebug"
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.scripts.json --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check": "node scripts/check.mjs",
+    "check-i18n": "node scripts/check-i18n.mjs",
+    "check-size": "node scripts/check-size.mjs",
+    "test": "npm run build && playwright test --project=phone --project=phone-ar",
+    "test:all": "npm run build && playwright test",
+    "test:unit": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "android:run": "node scripts/run-android.mjs",
+    "android:build": "npm run build && npx cap sync android && node scripts/build-android.mjs",
+    "check:android": "node scripts/check-android.mjs",
+    "test:android": "node scripts/test-android.mjs"
+  },
+  "engines": {
+    "node": ">=24"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",
-    "@capacitor/core": "9.2.1"
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "lit": "3.3.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.11",
     "@capacitor/cli": "9.2.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "fflate": "0.8.4",
+    "playwright-core": "1.66.0",
     "typescript": "6.0.3",
-    "vite": "8.4.4"
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
   }
 }

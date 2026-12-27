@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's background (the bg colour in src/styles.css), so opening the app does not flash. -->
+    <color name="splash_background">#FBFAF7</color>
+    <!-- Ink blue (the accent colour in src/styles.css). -->
+    <color name="ink">#1F4B7A</color>
+</resources>

@@ -1,0 +1,80 @@
+/* Theme colours, from the approved mockup (ink blue). Every pair used for text is checked by
+   axe on every screen in both themes (tests/e2e/a11y.spec.ts).
+   The two --bg colours are also in android/app/src/main/res/values(-night)/splash.xml:
+   change both together, or opening the app flashes. */
+:root,
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #fbfaf7;
+    --card: #ffffff;
+    --text: #1b2420;
+    --muted: #55615a;
+    --line: #d5d2c7;
+    --accent: #1f4b7a;
+    --on-accent: #ffffff;
+    --soft: #e3ecf6;
+    --warn: #7a4300;
+    --warn-bg: #fff1d9;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #141917;
+        --card: #1d2421;
+        --text: #e9eeea;
+        --muted: #a5b0a9;
+        --line: #343d38;
+        --accent: #8fbcf0;
+        --on-accent: #0c1a2a;
+        --soft: #1a2a3d;
+        --warn: #ffc670;
+        --warn-bg: #3a2b0e;
+    }
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #141917;
+    --card: #1d2421;
+    --text: #e9eeea;
+    --muted: #a5b0a9;
+    --line: #343d38;
+    --accent: #8fbcf0;
+    --on-accent: #0c1a2a;
+    --soft: #1a2a3d;
+    --warn: #ffc670;
+    --warn-bg: #3a2b0e;
+}
+
+:root {
+    /* The only five text sizes and three corner sizes. Nothing under 12 px. */
+    --size-xs: 0.8rem;
+    --size-s: 0.9rem;
+    --size-m: 1rem;
+    --size-l: 1.15rem;
+    --size-xl: 1.4rem;
+    --round-s: 8px;
+    --round-m: 12px;
+    --round-l: 20px;
+    /* Room for the phone's status bar and navigation bar. Android draws the app under them:
+       Capacitor gives their heights as --safe-area-inset-*, browsers as env(). */
+    --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+}
+
+html {
+    /* Android draws a square box over anything tapped. The app shows its own state instead. */
+    -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, "Segoe UI", Roboto, "Noto Naskh Arabic", "Noto Sans Arabic", sans-serif;
+    line-height: 1.45;
+    -webkit-text-size-adjust: 100%;
+}

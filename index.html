@@ -1,43 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
-<title>Maktuba: four tests</title>
-<style>
-  body { margin:0; padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 24px); font:16px/1.4 system-ui, sans-serif; background:#fbfaf7; color:#1b2420; }
-  h1 { font-size:1.15rem; margin:0 0 4px; } h2 { font-size:1rem; margin:20px 0 6px; }
-  p { margin:0 0 8px; color:#55615a; font-size:.9rem; }
-  button { display:block; width:100%; min-height:48px; margin:6px 0; border:0; border-radius:12px; background:#1f4b7a; color:#fff; font:600 1rem system-ui; }
-  button.ghost { background:#fff; color:#1f4b7a; border:1.5px solid #1f4b7a; }
-  pre { white-space:pre-wrap; word-break:break-word; background:#fff; border:1px solid #d5d2c7; border-radius:12px; padding:10px; font-size:.8rem; min-height:120px; }
-</style>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+    <title>Maktuba</title>
+    <!-- Nothing may leave the phone: the page can only load its own files. The browser
+         tests fail on any request to another host and on any policy violation. -->
+    <meta http-equiv="Content-Security-Policy" content="
+        default-src 'self';
+        script-src 'self';
+        style-src 'self' 'unsafe-inline';
+        img-src 'self' data: blob:;
+        font-src 'self';
+        connect-src 'self';
+        object-src 'none';
+        frame-src 'none';
+        base-uri 'self';
+        form-action 'none';
+    "/>
+    <link rel="icon" href="data:,"/>
+    <link rel="stylesheet" href="./src/styles.css"/>
 </head>
 <body>
-<h1>Maktuba: four tests</h1>
-<p>A throwaway build. It holds invented data only. Each button writes what happened in the box at the bottom.</p>
-
-<h2>1. A copy in a folder, written by itself</h2>
-<button id="pick">Choose the folder</button>
-<button id="write">Write a copy now</button>
-<button id="writeLater" class="ghost">Write a copy in 20 seconds (leave the app)</button>
-<button id="plan" class="ghost">Plan copies with the app closed (15 min, 2 h, 6 h)</button>
-<button id="status" class="ghost">Show the folder</button>
-
-<h2>2. The key behind the fingerprint</h2>
-<button id="keyMake">Make a key and lock it</button>
-<button id="keyOpen">Unlock the key</button>
-
-<h2>3. Android's own backup</h2>
-<button id="localWrite">Write the record file on this phone</button>
-<button id="localRead" class="ghost">Read the record file</button>
-
-<h2>4. Print a page</h2>
-<button id="print">Print the sample page (English and Arabic)</button>
-
-<h2>What happened</h2>
-<pre id="log"></pre>
-<script type="module" src="/src/main.ts"></script>
+<mk-app></mk-app>
+<script type="module" src="./src/main.ts"></script>
 </body>
 </html>
