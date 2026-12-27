@@ -220,7 +220,7 @@ const AR_MESSAGES: Messages = {
     'word.left_with_them': 'إيداع أمانة',
     'word.got_back': 'استرداد أمانة',
     'word.forgiven': 'مسامحة',
-    'say.owes_you': 'لك على {{name}} {{amount}}',
+    'say.owes_you': 'لك دَين عند {{name}}: {{amount}}',
     'say.you_owe': 'عليك دَين لصالح {{name}}: {{amount}}',
     'say.you_keep': 'عندك أمانة من {{name}}: {{amount}}',
     'say.keeps_for_you': 'لك أمانة عند {{name}}: {{amount}}',

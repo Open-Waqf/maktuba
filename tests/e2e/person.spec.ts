@@ -305,7 +305,7 @@ test('in Arabic, as approved @rtl-only', async ({page}) => {
     await write(page, 'يوسف', {way: 'received', kind: 'amanah', amount: '400', currency: 'USD'});
     await openPerson(page, 'يوسف');
     expect(await read(page, 'person-open')).toBe(
-        'عندك أمانة من يوسف: 400 USD لك على يوسف 300 EUR و 2 000 MAD',
+        'عندك أمانة من يوسف: 400 USD لك دَين عند يوسف: 300 EUR و 2 000 MAD',
     );
     await page.getByTestId('person-full').click();
     expect((await page.getByTestId('which').allInnerTexts()).map(bare)).toEqual([
