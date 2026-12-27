@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {formatMoney, type Money, parseAmount} from '../../../src/lib/money/amount';
 import type {Entry, Forgiveness, Movement} from '../../../src/lib/money/entry';
-import {type Balance, ledger, problemWith, totals} from '../../../src/lib/money/ledger';
+import {type Balance, canCorrect, ledger, problemWith, totals} from '../../../src/lib/money/ledger';
 
 // The numbers in the test names are those of the table the owner approved on 27 December 2026.
 
@@ -296,7 +296,13 @@ describe('thousands of random histories', () => {
                 sums.set(key, (sums.get(key) ?? 0) + sign * (e.way === 'gave' ? m.minor : -m.minor));
             };
             let forgave = false;
+            const gone = new Set<string>();
             for (let i = 0; i < 14; i++) {
+                const cut = pick(8) === 0 ? all[pick(all.length || 1)] : undefined;
+                if (cut?.type === 'movement' && canCorrect(all, cut, gone)) {
+                    gone.add(cut.id);
+                    effect(cut, -1);
+                }
                 const currency = ['EUR', 'MAD', 'JPY'][pick(3)]!;
                 const person = ['a', 'b'][pick(2)]!;
                 const date = `2026-12-${String(1 + pick(9)).padStart(2, '0')}`;
@@ -313,7 +319,7 @@ describe('thousands of random histories', () => {
                               ...(old && {replaces: old.id}),
                               ...(pick(5) === 0 && {settles: money(`${1 + pick(50)} ${other}`)}),
                           });
-                if (problemWith(all, entry)) continue;
+                if (problemWith(all, entry, gone)) continue;
                 all.push(entry);
                 if (entry.type === 'forgiveness') forgave = true;
                 else {
@@ -321,7 +327,7 @@ describe('thousands of random histories', () => {
                     effect(entry, 1);
                 }
             }
-            const result = ledger(all);
+            const result = ledger(all, gone);
             const found = new Map(
                 result.balances.map((b) => [`${b.person} ${b.kind} ${b.currency}`, b.minor]),
             );
@@ -331,7 +337,9 @@ describe('thousands of random histories', () => {
                 const key = `${l.entry.person} ${kind} ${l.currency}`;
                 added.set(key, (added.get(key) ?? 0) + l.change);
                 const parts = l.parts.reduce((n, p) => n + p.money.minor, 0);
-                expect(parts).toBe(Math.abs(l.change));
+                // A struck line says what it was, and changes nothing.
+                if (l.struck) expect(l.change).toBe(0);
+                else expect(parts).toBe(Math.abs(l.change));
             }
             const open = (m: Map<string, number>) => new Map([...m].filter(([, n]) => n !== 0).sort());
             expect(open(added), `seed ${seed}`).toEqual(open(found));
@@ -351,5 +359,88 @@ describe('thousands of random histories', () => {
         const ms = performance.now() - start;
         console.log(`5 000 entries: ${Math.round(ms)} ms`);
         expect(ms).toBeLessThan(500);
+    });
+});
+
+describe('cancelling', () => {
+    const cut = (all: Entry[], ...gone: Entry[]) => {
+        const cancelled = new Set(gone.map((e) => e.id));
+        const {balances, lines} = ledger(all, cancelled);
+        return {
+            cancelled,
+            balances: balances.map(say),
+            lines: lines.map((l) => [l.struck, l.cancelled, l.parts.map((p) => p.word).join()].join(' ')),
+        };
+    };
+    it('a repayment written twice: the second no longer counts, and still says what it was', () => {
+        const all = [gave('500 EUR'), received('200 EUR'), received('200 EUR')];
+        const after = cut(all, all[2]!);
+        expect(after.balances).toEqual(['they owe 300 EUR']);
+        expect(after.lines).toEqual([
+            'false false lent',
+            'false false repayment_received',
+            'true true repayment_received',
+        ]);
+        expect(ledger(all, after.cancelled).lines[2]!.change).toBe(0);
+    });
+    it('cannot be done twice, and a cancelled entry cannot be corrected', () => {
+        const a = gave('100 EUR');
+        const none = new Set<string>();
+        const gone = new Set([a.id]);
+        expect(canCorrect([a], a, none)).toBe(true);
+        expect(canCorrect([a], a, gone)).toBe(false);
+        const fix = gave('5 EUR', {replaces: a.id});
+        expect(problemWith([a], fix, none)).toBeNull();
+        expect(problemWith([a], fix, gone)).toBe('cannot_correct');
+    });
+    it('a corrected entry: cancelling the correction does not bring the first one back', () => {
+        const a = gave('100 EUR');
+        const b = gave('150 EUR', {replaces: a.id});
+        expect(cut([a, b], b).balances).toEqual([]);
+        expect(cut([a, b], b).lines).toEqual(['true false lent', 'true true lent']);
+        expect(canCorrect([a, b], a, new Set())).toBe(false);
+    });
+    it('a damaged file that cancels an entry already corrected: the correction still counts', () => {
+        const a = gave('100 EUR');
+        const b = gave('150 EUR', {replaces: a.id});
+        expect(cut([a, b], a).balances).toEqual(['they owe 150 EUR']);
+    });
+    it('a repayment before a forgiveness: what it paid is owed again, what was forgiven is not', () => {
+        const all = [gave('500 EUR'), received('300 EUR'), forgive('200 EUR')];
+        expect(cut(all).balances).toEqual([]);
+        expect(cut(all, all[1]!).balances).toEqual(['they owe 300 EUR']);
+    });
+    it('the debt that was forgiven: nothing is left, and never the other way round', () => {
+        const all = [gave('500 EUR'), forgive('200 EUR')];
+        expect(cut(all, all[0]!).balances).toEqual([]);
+    });
+    it('forgiving is final, also in a damaged file', () => {
+        const all = [gave('500 EUR'), forgive('200 EUR')];
+        expect(canCorrect(all, all[1]!, new Set())).toBe(false);
+        expect(cut(all, all[1]!).balances).toEqual(['they owe 300 EUR']);
+        expect(cut(all, all[1]!).lines[1]).toBe('false false forgiven_by_me');
+    });
+    it('forgiving looks at what is owed without the cancelled entries', () => {
+        const all = [gave('100 EUR'), gave('100 EUR')];
+        const gone = new Set([all[1]!.id]);
+        expect(problemWith(all, forgive('150 EUR'))).toBeNull();
+        expect(problemWith(all, forgive('150 EUR'), gone)).toBe('forgives_too_much');
+        expect(problemWith(all, forgive('100 EUR'), gone)).toBeNull();
+    });
+    it('forgiving with an old date looks at what is still owed today, without the cancelled entries', () => {
+        const all = [
+            gave('100 EUR', {date: '2026-12-01'}),
+            received('50 EUR', {date: '2026-12-03'}),
+            gave('100 EUR', {date: '2026-12-05'}),
+        ];
+        const early = forgive('100 EUR', {date: '2026-12-01'});
+        expect(problemWith(all, early)).toBeNull();
+        expect(problemWith(all, early, new Set([all[2]!.id]))).toBe('forgives_too_much');
+    });
+    it('paying in another currency looks at it too', () => {
+        const all = [gave('100 EUR'), gave('100 EUR')];
+        const pay = received('1500 MAD', {settles: money('150 EUR')});
+        expect(problemWith(all, pay)).toBeNull();
+        expect(problemWith(all, pay, new Set([all[1]!.id]))).toBe('settles_too_much');
     });
 });

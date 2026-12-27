@@ -55,4 +55,11 @@ test('nothing tappable is smaller than 44 px @rtl', async ({page}) => {
     expect(await small()).toEqual([]);
     await page.getByTestId('currency').click();
     expect(await small()).toEqual([]);
+    await page.getByTestId('currency-close').click();
+    await page.getByTestId('entry-close').click();
+    await page.getByTestId('open').click();
+    expect(await small()).toEqual([]);
+    await page.getByTestId('line').click();
+    await page.getByTestId('cancel').click();
+    expect(await small()).toEqual([]);
 });

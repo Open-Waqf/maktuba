@@ -1,6 +1,6 @@
 // record.ts: everything the owner wrote, as a list of changes that only grows.
-import type {Entry} from './money/entry';
-import {type Balance, type Ledger, ledger} from './money/ledger';
+import type {Cancellation, Entry} from './money/entry';
+import {type Balance, type Cancelled, type Ledger, type Line, ledger} from './money/ledger';
 
 export interface Person {
     readonly type: 'person';
@@ -9,11 +9,12 @@ export interface Person {
 }
 
 /** One thing the owner did. A later change to the same person replaces the earlier one. */
-export type Change = Person | Entry;
+export type Change = Person | Entry | Cancellation;
 
 export interface RecordView {
     readonly people: ReadonlyMap<string, Person>;
     readonly entries: readonly Entry[];
+    readonly cancelled: Cancelled;
     readonly ledger: Ledger;
     /** People by their last written entry, newest first. */
     readonly recent: readonly Person[];
@@ -22,14 +23,16 @@ export interface RecordView {
 export function view(changes: readonly Change[]): RecordView {
     const people = new Map<string, Person>();
     const entries: Entry[] = [];
+    const cancelled = new Set<string>();
     for (const c of changes) {
         if (c.type === 'person') people.set(c.id, c);
+        else if (c.type === 'cancellation') cancelled.add(c.cancels);
         else entries.push(c);
     }
     const last = new Map<string, number>();
     for (const [i, e] of entries.entries()) last.set(e.person, i);
     const recent = [...people.values()].sort((a, b) => (last.get(b.id) ?? -1) - (last.get(a.id) ?? -1));
-    return {people, entries, ledger: ledger(entries), recent};
+    return {people, entries, cancelled, ledger: ledger(entries, cancelled), recent};
 }
 
 /** The four groups of the home screen, in the order they are shown: duties first. */
@@ -64,6 +67,27 @@ export function rowsOf(record: RecordView, group: Group): Row[] {
         if (balances) rows.push({person, balances, date: dates.get(person.id) ?? ''});
     }
     return rows;
+}
+
+/** Everyone with nothing open, the newest entry first, with the day of their last line. */
+export function settledOf(record: RecordView): Row[] {
+    const open = new Set(record.ledger.balances.map((b) => b.person));
+    const dates = new Map(record.ledger.lines.map((l) => [l.entry.person, l.entry.date]));
+    return record.recent
+        .filter((p) => !open.has(p.id))
+        .map((person) => ({person, balances: [], date: dates.get(person.id) ?? ''}));
+}
+
+/** One person's lines by month ("2026-12"), the newest first. */
+export function historyOf(record: RecordView, person: string): Array<{month: string; lines: Line[]}> {
+    const months: Array<{month: string; lines: Line[]}> = [];
+    for (const line of record.ledger.lines) {
+        if (line.entry.person !== person) continue;
+        const month = line.entry.date.slice(0, 7);
+        if (months[0]?.month !== month) months.unshift({month, lines: []});
+        months[0]?.lines.unshift(line);
+    }
+    return months;
 }
 
 /** Currencies already used, the most recent first. */

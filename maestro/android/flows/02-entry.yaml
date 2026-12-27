@@ -23,9 +23,11 @@ appId: ${APP_ID}
     id: "save"
 - assertVisible:
     id: "group-owedToMe"
-# Android writes the page's storage to disk a little later.
-- waitForAnimationToEnd:
-    timeout: 6000
+# Android writes the page's storage to disk a few seconds later. The "saved" line stays 8 s.
+- extendedWaitUntil:
+    notVisible:
+      id: "saved"
+    timeout: 15000
 - stopApp
 - launchApp
 - extendedWaitUntil:

@@ -35,4 +35,13 @@ export interface Forgiveness {
     readonly amount: Money;
 }
 
+/** An entry that should not exist, for example written twice. It stays, struck through. */
+export interface Cancellation {
+    readonly type: 'cancellation';
+    readonly id: string;
+    /** The id of the entry that no longer counts. Never a forgiveness: that is final. */
+    readonly cancels: string;
+}
+
+/** What makes the balances. A cancellation is not one: it only takes an entry out. */
 export type Entry = Movement | Forgiveness;

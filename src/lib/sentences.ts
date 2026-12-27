@@ -1,6 +1,6 @@
 // sentences.ts: a balance said in words. No plus or minus sign, no word that changes with the
 // person being a man or a woman, and no full stop after an amount (it reads like a decimal).
-import {t} from './i18n';
+import {getLocale, t} from './i18n';
 import {formatMoney, type Money} from './money/amount';
 import type {Kind} from './money/entry';
 import type {Balance} from './money/ledger';
@@ -13,8 +13,24 @@ export const moneyText = (money: Money): string => `\u2066${formatMoney(money)}\
 type Side = Pick<Balance, 'kind' | 'minor' | 'currency' | 'decimals'>;
 
 /** "Youssef owes you 300 EUR" */
-export function balanceSentence(name: string, b: Side): string {
+export const balanceSentence = (name: string, b: Side): string => say(name, b, moneyText(b));
+
+/** "Youssef owes you 300 EUR and 2 000 MAD". All of one kind and one direction. */
+export function groupSentence(name: string, all: readonly [Side, ...Side[]]): string {
+    const list = new Intl.ListFormat(getLocale() === 'ar' ? 'ar' : 'en-GB', {type: 'conjunction'});
+    // Arabic joins "and" to the next word; before an amount in Latin letters it needs a space.
+    return say(name, all[0], list.format(all.map(moneyText)).replace(/ و(?=\u2066)/g, ' و '));
+}
+
+/** What closes a balance: "Youssef pays you 300 EUR". */
+export function fullSentence(name: string, b: Side): string {
     const vars = {name: isolate(name), amount: moneyText(b)};
+    if (b.kind === 'debt') return b.minor > 0 ? t('full.owes_you', vars) : t('full.you_owe', vars);
+    return b.minor > 0 ? t('full.keeps_for_you', vars) : t('full.you_keep', vars);
+}
+
+function say(name: string, b: Side, amount: string): string {
+    const vars = {name: isolate(name), amount};
     if (b.kind === 'debt') return b.minor > 0 ? t('say.owes_you', vars) : t('say.you_owe', vars);
     return b.minor > 0 ? t('say.keeps_for_you', vars) : t('say.you_keep', vars);
 }

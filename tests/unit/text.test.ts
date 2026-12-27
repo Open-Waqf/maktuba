@@ -1,9 +1,15 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {dayText, toDay} from '../../src/lib/day';
+import {dayInMonth, dayText, monthText, toDay} from '../../src/lib/day';
 import {applyLocale} from '../../src/lib/i18n';
 import {parseAmount} from '../../src/lib/money/amount';
 import {cleanName, fold, matches} from '../../src/lib/search';
-import {balanceSentence, balanceShort, nothingSentence} from '../../src/lib/sentences';
+import {
+    balanceSentence,
+    balanceShort,
+    fullSentence,
+    groupSentence,
+    nothingSentence,
+} from '../../src/lib/sentences';
 
 beforeEach(() => {
     vi.stubGlobal('document', {documentElement: {}});
@@ -43,6 +49,10 @@ describe('days', () => {
         expect(dayText('2026-12-27', 'en', '2026-12-28')).toBe('27 December');
         expect(dayText('2025-12-27', 'en', '2026-01-01')).toBe('27 December 2025');
         expect(dayText('2026-12-27', 'ar', '2026-12-28')).toBe('27 ديسمبر');
+        expect(dayInMonth('2025-12-05', 'en')).toBe('5 Dec');
+        expect(dayInMonth('2025-12-05', 'ar')).toBe('5 ديسمبر');
+        expect(monthText('2026-12', 'en')).toBe('December 2026');
+        expect(monthText('2026-12', 'ar')).toBe('ديسمبر 2026');
     });
 });
 
@@ -67,6 +77,29 @@ describe('sentences', () => {
         expect(say('amanah', -1)[0]).toBe('عندك أمانة من Aunt Khadija: 1 500 EUR');
         expect(say('amanah', 1)[0]).toBe('لك أمانة عند Aunt Khadija: 1 500 EUR');
         expect(bare(nothingSentence('amanah', 'EUR'))).toBe('لا أمانة بينكما بعملة EUR');
+        applyLocale('en');
+    });
+    it('says several balances in one sentence, and what closes each', () => {
+        const eur = {...parseAmount('300', 'EUR')!, kind: 'debt' as const};
+        const mad = {...parseAmount('2000', 'MAD')!, kind: 'debt' as const};
+        const full = (kind: 'debt' | 'amanah', sign: 1 | -1) =>
+            bare(fullSentence('Youssef', {...eur, kind, minor: eur.minor * sign}));
+        const all = () => [full('debt', 1), full('debt', -1), full('amanah', -1), full('amanah', 1)];
+        expect(bare(groupSentence('Youssef', [eur, mad]))).toBe('Youssef owes you 300 EUR and 2 000 MAD');
+        expect(all()).toEqual([
+            'Youssef pays you 300 EUR',
+            'You pay Youssef 300 EUR',
+            'You return 300 EUR to Youssef',
+            'Youssef returns 300 EUR to you',
+        ]);
+        applyLocale('ar');
+        expect(bare(groupSentence('Youssef', [eur, mad]))).toBe('لك على Youssef 300 EUR و 2 000 MAD');
+        expect(all()).toEqual([
+            'سداد من Youssef: 300 EUR',
+            'سداد إلى Youssef: 300 EUR',
+            'ردّ أمانة إلى Youssef: 300 EUR',
+            'استرداد أمانة من Youssef: 300 EUR',
+        ]);
         applyLocale('en');
     });
     it('a name typed with {{amount}} in it stays as typed', () => {

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {parseAmount} from '../../src/lib/money/amount';
 import type {Movement} from '../../src/lib/money/entry';
-import {type Change, currenciesUsed, GROUPS, rowsOf, view} from '../../src/lib/record';
+import {type Change, currenciesUsed, GROUPS, historyOf, rowsOf, settledOf, view} from '../../src/lib/record';
 
 let n = 0;
 const person = (id: string, name = id): Change => ({type: 'person', id, name});
@@ -66,5 +66,42 @@ describe('home rows', () => {
     });
     it('lists the currencies used, the latest first', () => {
         expect(currenciesUsed(view(all).entries)).toEqual(['EUR', 'MAD', 'USD']);
+    });
+});
+
+describe('one person', () => {
+    const wrong = move('k', 'gave', '50', 'EUR', {date: '2026-12-20'});
+    const twice = move('k', 'gave', '70', 'EUR', {date: '2026-11-03'});
+    const all: Change[] = [
+        person('k'),
+        move('k', 'gave', '10', 'EUR', {date: '2026-11-02'}),
+        twice,
+        person('y'),
+        move('y', 'gave', '5', 'EUR', {date: '2026-12-30'}),
+        wrong,
+        move('k', 'gave', '40', 'EUR', {date: '2026-12-20', replaces: wrong.id}),
+        move('k', 'gave', '1', 'EUR', {date: '2025-12-31'}),
+        {type: 'cancellation', id: 'c', cancels: twice.id},
+    ];
+    it('shows the history by month, the newest first, a correction above what it replaces', () => {
+        const shown = historyOf(view(all), 'k').map(({month, lines}) => [
+            month,
+            ...lines.map(
+                (l) =>
+                    `${l.entry.amount.minor / 100}${l.cancelled ? ' cancelled' : l.struck ? ' corrected' : ''}`,
+            ),
+        ]);
+        expect(shown).toEqual([
+            ['2026-12', '40', '50 corrected'],
+            ['2026-11', '70 cancelled', '10'],
+            ['2025-12', '1'],
+        ]);
+        expect(historyOf(view(all), 'nobody')).toEqual([]);
+    });
+    it('is settled when nothing is open, also when the only entry was cancelled', () => {
+        expect(settledOf(view(all))).toEqual([]);
+        const only = move('z', 'gave', '5', 'EUR', {date: '2026-10-01'});
+        const more: Change[] = [...all, person('z'), only, {type: 'cancellation', id: 'd', cancels: only.id}];
+        expect(settledOf(view(more)).map((r) => `${r.person.id} ${r.date}`)).toEqual(['z 2026-10-01']);
     });
 });

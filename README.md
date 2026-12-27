@@ -3,7 +3,7 @@
 A private record of what you owe, what others owe you, and what you keep for other people (amanah).
 No account, no server, no internet permission.
 
-**State: being built.** You can write an entry and see it on the home screen. For now entries are **not encrypted
+**State: being built.** You can write an entry, open a person, and correct or cancel an entry. For now entries are **not encrypted
 yet**, so only the test app (Maktuba Dev) saves them. Any other build refuses to save. Use invented data only.
 
 ## Development
@@ -49,6 +49,7 @@ real entries in it.
 ## Where things are
 
 - `src/lib/money/`: amounts, balances and the rules for corrections and forgiving. No screen, nothing saved.
+- `src/app/app-root.ts`: which screen is open, and saving.
 - `src/lib/record.ts`: everything the screens show, worked out from the list of changes.
 - `src/lib/`: other logic without a screen. `sentences.ts` says a balance in words.
 - `src/app/`: the screens, and `native.ts` for everything Android.

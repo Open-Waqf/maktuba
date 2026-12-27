@@ -35,3 +35,5 @@ machines are noisy. When a change touches startup, compare the number before and
   `initialViewportFitValueHint` fixed it: three cold starts filmed, no jump.
 - On a new entry the number keyboard opens by itself and Save stays above it. Android Back closes the keyboard first,
   then goes one step back.
+- The same loss happens to entries while they are in the temporary storage: a cancellation was gone when the app was
+  stopped at once, and kept after 7 seconds. The encrypted record file must be on disk before the app says "saved".

@@ -18,7 +18,7 @@ test('the first entry: from the empty screen to a line on home', async ({page}) 
     );
     await page.getByTestId('save').click();
     expect(await read(page, 'group-owedToMe')).toMatch(/^I AM OWED Youssef Benali \d+ \w+ 500 EUR$/);
-    await expect(page.getByTestId('saved')).toHaveText('Entry saved');
+    await expect(page.getByTestId('saved')).toContainText('Entry saved');
 });
 
 test('the sentence follows every choice', async ({page}) => {

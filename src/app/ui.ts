@@ -1,5 +1,9 @@
 // ui.ts: small pieces shared by the screens.
-import {css, html, LitElement, svg, type TemplateResult} from 'lit';
+import {css, html, LitElement, nothing, svg, type TemplateResult} from 'lit';
+import {t} from '../lib/i18n';
+import type {Movement} from '../lib/money/entry';
+import type {Balance} from '../lib/money/ledger';
+import type {Person} from '../lib/record';
 
 /** A Lit element that redraws when the language changes. */
 export class LocalizedElement extends LitElement {
@@ -29,7 +33,32 @@ const icon = (paths: TemplateResult) =>
 export const closeIcon = icon(svg`<path d="M6 6l12 12M18 6L6 18" />`);
 export const plusIcon = icon(svg`<path d="M12 5v14M5 12h14" />`);
 export const downIcon = icon(svg`<path d="M7 10l5 5 5-5" />`);
+export const backIcon = icon(svg`<path d="M15 5l-7 7 7 7" />`);
 export const checkIcon = icon(svg`<path d="M5 12.5l4.5 4.5L19 7.5" />`);
+
+/** Sent with "mk-add": the person when already known, and the balance to pay in full. */
+export interface Add {
+    readonly person?: Person;
+    readonly full?: Balance;
+}
+
+/** What the last tap on Save did. The entry is the one that "Correct" opens. */
+export type Saved = {readonly entry: Movement} | 'cancelled' | null;
+
+/** The short line after a save. */
+export const savedLine = (saved: Saved, correct: (entry: Movement) => void) =>
+    saved
+        ? html`<div class="saved" role="status" id="saved" data-testid="saved">
+              <span>${t(saved === 'cancelled' ? 'home.cancelled' : 'home.saved')}</span>
+              ${
+                  saved === 'cancelled'
+                      ? nothing
+                      : html`<button id="saved-correct" data-testid="saved-correct" @click=${() => correct(saved.entry)}>
+                            ${t('home.correct')}
+                        </button>`
+              }
+          </div>`
+        : nothing;
 
 /** The parts every screen is made of, from the approved mockup. Nothing tappable is under 44 px. */
 export const screenStyles = css`
@@ -197,6 +226,35 @@ export const screenStyles = css`
     }
     :host-context([dir='rtl']) .amount {
         text-align: start;
+    }
+    .saved {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 48px;
+        margin: 0 16px 10px;
+        padding: 0 14px;
+        border-radius: var(--round-m);
+        background: var(--text);
+        color: var(--bg);
+        font-size: var(--size-s);
+    }
+    .saved button {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        font-weight: 700;
+        text-decoration: underline;
+    }
+    .saved button:focus-visible {
+        outline-color: currentColor;
+    }
+    :host-context([dir='rtl']) .flip {
+        transform: scaleX(-1);
     }
     .field {
         margin: 0 0 12px;

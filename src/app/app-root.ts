@@ -6,11 +6,23 @@ import type {EntryPage} from './entry-page';
 import './entry-page';
 import type {HomePage} from './home-page';
 import './home-page';
+import type {Movement} from '../lib/money/entry';
+import type {Balance} from '../lib/money/ledger';
 import {about, onBackButton} from './native';
+import type {PersonPage} from './person-page';
+import './person-page';
 import {load, save} from './store';
-import {LocalizedElement} from './ui';
+import {type Add, LocalizedElement, type Saved} from './ui';
 
-const SAVED_MS = 5000;
+/** Long enough to read the line and reach "Correct". */
+const SAVED_MS = 8000;
+
+/** The entry being written: with this person or none yet, correcting one, or closing a balance. */
+interface Writing {
+    readonly person: Person | null;
+    readonly old: Movement | null;
+    readonly full: Balance | null;
+}
 
 @customElement('mk-app')
 export class AppRoot extends LocalizedElement {
@@ -31,15 +43,20 @@ export class AppRoot extends LocalizedElement {
 
     @state() private record = view([]);
     @state() private ready = false;
-    /** An entry is being written, with this person or none yet. */
-    @state() private writing: {person: Person | null} | null = null;
-    @state() private saved = false;
+    /** The id of the person whose page is open. */
+    @state() private opened: string | null = null;
+    @state() private writing: Writing | null = null;
+    @state() private saved: Saved = null;
+    @state() private unfolded = false;
+    /** How far each page was scrolled, to come back to the same place. */
+    private places = {home: 0, person: 0};
     @state() private failed = false;
     private phoneCurrency = 'EUR';
     private savedTimer = 0;
     /** A save is running: a second quick tap on Save must not write the entry twice. */
     private saving = false;
     @query('mk-home') private home!: HomePage | null;
+    @query('mk-person-page') private page!: PersonPage | null;
     @query('mk-entry') private entry!: EntryPage | null;
 
     connectedCallback(): void {
@@ -64,6 +81,10 @@ export class AppRoot extends LocalizedElement {
                 this.entry.back();
                 return true;
             }
+            if (this.page) {
+                this.page.back();
+                return true;
+            }
             return this.home?.back() ?? false;
         });
     }
@@ -79,41 +100,92 @@ export class AppRoot extends LocalizedElement {
         } finally {
             this.saving = false;
         }
-        this.close();
-        this.saved = true;
+        this.stopWriting();
+        const entry = e.detail.find((c) => c.type === 'movement');
+        this.saved = entry ? {entry} : 'cancelled';
         clearTimeout(this.savedTimer);
         this.savedTimer = window.setTimeout(() => {
-            this.saved = false;
+            this.saved = null;
         }, SAVED_MS);
     }
 
-    private close() {
+    private stopWriting() {
         this.writing = null;
         this.failed = false;
+        void this.scrollBack();
+    }
+
+    private write(writing: Partial<Writing>) {
+        this.remember();
+        this.saved = null;
+        this.writing = {person: null, old: null, full: null, ...writing};
+    }
+
+    private get scroller(): Element | null {
+        return (this.page ?? this.home)?.renderRoot.querySelector('.body') ?? null;
+    }
+
+    private remember() {
+        this.places[this.page ? 'person' : 'home'] = this.scroller?.scrollTop ?? 0;
+    }
+
+    private async scrollBack() {
+        await this.updateComplete;
+        const shown = this.page ?? this.home;
+        await shown?.updateComplete;
+        if (this.scroller) this.scroller.scrollTop = this.places[this.page ? 'person' : 'home'];
+    }
+
+    private screen() {
+        const {writing, record, saved} = this;
+        const person = this.opened && record.people.get(this.opened);
+        if (writing)
+            return html`<mk-entry
+                .record=${record}
+                .person=${writing.person}
+                .old=${writing.old}
+                .full=${writing.full}
+                .phoneCurrency=${this.phoneCurrency}
+                .failed=${this.failed}
+                @mk-close=${this.stopWriting}
+                @mk-save=${this.keep}
+            ></mk-entry>`;
+        if (person)
+            return html`<mk-person-page
+                .record=${record}
+                .person=${person}
+                .saved=${saved}
+                @mk-close=${() => {
+                    this.opened = null;
+                    this.saved = null;
+                    void this.scrollBack();
+                }}
+            ></mk-person-page>`;
+        return html`<mk-home
+            .record=${record}
+            .saved=${saved}
+            .unfolded=${this.unfolded}
+            @mk-fold=${() => {
+                this.unfolded = !this.unfolded;
+            }}
+            @mk-open=${(e: CustomEvent<Person>) => {
+                this.remember();
+                this.saved = null;
+                this.opened = e.detail.id;
+            }}
+        ></mk-home>`;
     }
 
     render() {
         if (!this.ready) return html`<main></main>`;
-        return html`<main id="app" data-testid="app">
-            ${
-                this.writing
-                    ? html`<mk-entry
-                          .record=${this.record}
-                          .person=${this.writing.person}
-                          .phoneCurrency=${this.phoneCurrency}
-                          .failed=${this.failed}
-                          @mk-close=${this.close}
-                          @mk-save=${this.keep}
-                      ></mk-entry>`
-                    : html`<mk-home
-                          .record=${this.record}
-                          .saved=${this.saved}
-                          @mk-add=${(e: CustomEvent<Person | null>) => {
-                              this.saved = false;
-                              this.writing = {person: e.detail};
-                          }}
-                      ></mk-home>`
-            }
+        return html`<main
+            id="app"
+            data-testid="app"
+            @mk-add=${(e: CustomEvent<Add>) => this.write(e.detail)}
+            @mk-correct=${({detail: old}: CustomEvent<Movement>) =>
+                this.write({old, person: this.record.people.get(old.person) ?? null})}
+        >
+            ${this.screen()}
         </main>`;
     }
 }

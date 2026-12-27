@@ -3,9 +3,9 @@ import {customElement, property, query} from 'lit/decorators.js';
 import {dayText} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatMoney} from '../lib/money/amount';
-import {GROUPS, type Group, type RecordView, type Row, rowsOf} from '../lib/record';
+import {GROUPS, type Group, type RecordView, type Row, rowsOf, settledOf} from '../lib/record';
 import {isolate, moneyText} from '../lib/sentences';
-import {LocalizedElement, plusIcon, screenStyles} from './ui';
+import {type Add, downIcon, LocalizedElement, plusIcon, type Saved, savedLine, screenStyles} from './ui';
 
 // Written out in full so the translation check sees every key in use.
 const TITLE: Record<Group, MessageKey> = {
@@ -16,7 +16,7 @@ const TITLE: Record<Group, MessageKey> = {
 };
 const AUNT = {minor: 2_000_000, currency: 'MAD', decimals: 2};
 
-/** Who owes what. Tapping "+" starts an entry; the person chosen is in the event. */
+/** Who owes what. A name opens the person, "+" starts an entry with them. */
 @customElement('mk-home')
 export class HomePage extends LocalizedElement {
     static styles = [
@@ -68,21 +68,49 @@ export class HomePage extends LocalizedElement {
                 font-size: var(--size-s);
                 color: var(--muted);
             }
-            .saved {
-                flex: none;
-                margin: 0 16px 10px;
-                padding: 11px 14px;
+            .open {
+                flex: 1;
+                min-width: 0;
+                min-height: 52px;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin: -10px 0;
+                margin-inline-start: -12px;
+                padding: 10px 0;
+                padding-inline-start: 12px;
+                border: 0;
                 border-radius: var(--round-m);
-                background: var(--text);
-                color: var(--bg);
-                font-size: var(--size-s);
+                background: none;
+                text-align: start;
+            }
+            .open:focus-visible {
+                outline-offset: -3px;
+            }
+            .fold {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+                min-height: 48px;
+                margin-top: 14px;
+                padding: 0;
+                border: 0;
+                background: none;
+                color: var(--muted);
+                font-weight: 600;
+                text-align: start;
+            }
+            .fold[aria-expanded='true'] .svg {
+                transform: scaleY(-1);
             }
         `,
     ];
 
     @property({attribute: false}) record!: RecordView;
-    /** An entry was just saved. */
-    @property({type: Boolean}) saved = false;
+    @property({attribute: false}) saved: Saved = null;
+    /** The list of settled people is unfolded. Kept above, so it survives a visit to a person. */
+    @property({type: Boolean}) unfolded = false;
     @query('dialog') private sheet!: HTMLDialogElement;
 
     /** Back closes the explanation first. */
@@ -92,19 +120,21 @@ export class HomePage extends LocalizedElement {
         return true;
     }
 
-    private row(group: Group, {person, balances, date}: Row) {
+    private row(name: string, {person, balances, date}: Row) {
         return html`<li>
-            <div class="item" data-testid="row-${group}">
-                <span class="main">
-                    <bdi>${person.name}</bdi>
-                    <small>${dayText(date, getLocale())}</small>
-                </span>
-                <span>${balances.map((b) => html`<span class="amount">${formatMoney(b)}</span>`)}</span>
+            <div class="item" data-testid="row-${name}">
+                <button class="open" data-testid="open" @click=${() => this.tell('mk-open', person)}>
+                    <span class="main">
+                        <bdi>${person.name}</bdi>
+                        <small>${dayText(date, getLocale())}</small>
+                    </span>
+                    <span>${balances.map((b) => html`<span class="amount">${formatMoney(b)}</span>`)}</span>
+                </button>
                 <button
                     class="round add"
                     data-testid="add-with"
                     aria-label=${t('home.add_with', {name: isolate(person.name)})}
-                    @click=${() => this.tell('mk-add', person)}
+                    @click=${() => this.tell<Add>('mk-add', {person})}
                 >
                     ${plusIcon}
                 </button>
@@ -138,6 +168,29 @@ export class HomePage extends LocalizedElement {
         </section>`;
     }
 
+    private settled() {
+        const rows = settledOf(this.record);
+        if (!rows.length) return nothing;
+        return html`<section data-testid="settled">
+            <button
+                class="fold"
+                id="fold"
+                data-testid="fold"
+                aria-expanded=${this.unfolded}
+                @click=${() => this.tell('mk-fold')}
+            >
+                ${t('home.settled', {count: rows.length})} ${downIcon}
+            </button>
+            ${
+                this.unfolded
+                    ? html`<ul class="list">
+                          ${rows.map((r) => this.row('settled', r))}
+                      </ul>`
+                    : nothing
+            }
+        </section>`;
+    }
+
     render() {
         const empty = this.record.entries.length === 0;
         return html`
@@ -151,12 +204,12 @@ export class HomePage extends LocalizedElement {
                                   <p>${t('home.empty_hint')}</p>
                               </div>
                           </div>`
-                        : GROUPS.map((g) => this.group(g))
+                        : html`${GROUPS.map((g) => this.group(g))} ${this.settled()}`
                 }
             </div>
-            ${this.saved ? html`<div class="saved" role="status" id="saved" data-testid="saved">${t('home.saved')}</div>` : nothing}
+            ${savedLine(this.saved, (entry) => this.tell('mk-correct', entry))}
             <div class="foot">
-                <button class="btn" id="add" data-testid="add" @click=${() => this.tell('mk-add', null)}>
+                <button class="btn" id="add" data-testid="add" @click=${() => this.tell<Add>('mk-add', {})}>
                     + ${t(empty ? 'home.first' : 'home.add')}
                 </button>
             </div>

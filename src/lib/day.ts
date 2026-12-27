@@ -8,13 +8,26 @@ export function toDay(d: Date): string {
 
 export const today = (): string => toDay(new Date());
 
-/** "27 December", with the year when it is not this year. Always 0-9, like the amounts. */
-export function dayText(day: string, locale: Locale, now = today()): string {
+function write(day: string, locale: Locale, options: Intl.DateTimeFormatOptions): string {
     const [y = 0, m = 1, d = 1] = day.split('-').map(Number);
     return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-ca-gregory-nu-latn' : 'en-GB', {
-        day: 'numeric',
-        month: 'long',
-        ...(day.slice(0, 4) !== now.slice(0, 4) && {year: 'numeric'}),
+        ...options,
         timeZone: 'UTC',
     }).format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+/** "27 December", with the year when it is not this year. Always 0-9, like the amounts. */
+export const dayText = (day: string, locale: Locale, now = today()): string =>
+    write(day, locale, {
+        day: 'numeric',
+        month: 'long',
+        ...(day.slice(0, 4) !== now.slice(0, 4) && {year: 'numeric'}),
+    });
+
+/** "27 Dec", for a line under the name of its month. */
+export const dayInMonth = (day: string, locale: Locale): string =>
+    write(day, locale, {day: 'numeric', month: 'short'});
+
+/** "December 2026" from "2026-12" */
+export const monthText = (month: string, locale: Locale): string =>
+    write(month, locale, {month: 'long', year: 'numeric'});

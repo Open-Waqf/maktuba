@@ -1,0 +1,39 @@
+# Pay a debt in full from the person page, cancel that payment, and find it all after a restart.
+# Starts from the one entry left by 02-entry.yaml (500 owed to the owner).
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "group-owedToMe"
+    timeout: 20000
+- tapOn: "Karim.*"
+- tapOn:
+    id: "person-full"
+- assertVisible:
+    id: "after"
+- tapOn:
+    id: "save"
+- assertVisible:
+    id: "person-name"
+- assertNotVisible:
+    id: "person-full"
+- tapOn:
+    id: "saved-correct"
+- tapOn:
+    id: "cancel"
+- tapOn:
+    id: "cancel-yes"
+- assertVisible:
+    id: "person-full"
+# Android writes the page's storage to disk a few seconds later. The "saved" line stays 8 s.
+- extendedWaitUntil:
+    notVisible:
+      id: "saved"
+    timeout: 15000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "group-owedToMe"
+    timeout: 20000
