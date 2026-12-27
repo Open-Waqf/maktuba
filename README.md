@@ -14,6 +14,7 @@ questions on a real phone before any real screen is built. It holds invented dat
 | 2 | Can a random key be locked in the phone's key store and opened only with the fingerprint or the screen lock? | Make a key and lock it, Unlock the key |
 | 3 | Does Android's own backup carry the encrypted record file, and only that file, to a fresh install? | Write the record file, Read the record file |
 | 4 | Does the phone print a page with English and Arabic correctly, or save it as PDF? | Print the sample page |
+| 5 | Is a copy still written later, when the app is closed? | Plan copies with the app closed |
 
 ## Results (27 December 2026, Moto G75 5G, Android 16)
 
@@ -23,10 +24,14 @@ questions on a real phone before any real screen is built. It holds invented dat
 | 2 | Passed | A 256-bit key was locked by a key kept in the phone's trusted hardware. It came back the same after the fingerprint, in about two seconds including the touch. |
 | 3 | Passed | After a forced backup, the app was removed and installed again. The record file came back with the same content. The locked key and the folder right did not come back, as intended. |
 | 4 | Passed | The phone's print screen opened with the page and saved it as PDF. The owner checked the Arabic half: letters joined, right to left, amounts in the right order. No PDF library and no font file were needed. |
+| 5 | Passed, but late | Copies planned with Android's scheduled work, then the app closed. The one due after 15 minutes was written 28 minutes late, while the phone was in deep sleep. The one due after 2 hours was written 10 minutes late. Both worked with no app process running. |
+
+What test 5 means: a copy can be written with the app closed, but Android chooses the moment. The copy written right
+after each change, while the app is open, stays the main way. Scheduled work is a second chance only. It also adds four
+permissions (keep awake, network state, start after a reboot, foreground service). None of them is internet access.
 
 What these tests do not show yet:
 
-- A copy written hours later with the app closed (test 1 kept the app alive in the background).
 - A restore on a second phone, and a backup made by Android on its own schedule (test 3 forced it on the same phone).
 - Phones other than this one, and Android older than 16.
 - After a restore, the file's date is wrong (it shows 1970). The date of a copy must be stored inside the file.

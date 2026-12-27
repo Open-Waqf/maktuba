@@ -7,6 +7,7 @@ interface SpikePlugin {
     pickFolder(): Promise<Res>;
     writeCopy(o: {name: string; data: string; delayMs?: number}): Promise<Res>;
     folderStatus(): Promise<Res>;
+    planCopies(): Promise<Res>;
     keyMake(o: {secret: string}): Promise<Res>;
     keyOpen(): Promise<{secret: string}>;
     localWrite(o: {data: string}): Promise<Res>;
@@ -54,6 +55,7 @@ on('write', '1 write', async () => Spike.writeCopy({name: 'maktuba-copy.mkt', da
 on('writeLater', '1 write later', async () =>
     Spike.writeCopy({name: 'maktuba-copy.mkt', data: await encrypted(), delayMs: 20000}));
 on('status', '1 folder now', () => Spike.folderStatus());
+on('plan', '1 copies planned', () => Spike.planCopies());
 
 on('keyMake', '2 key made', async () => {
     const secret = crypto.getRandomValues(new Uint8Array(32));

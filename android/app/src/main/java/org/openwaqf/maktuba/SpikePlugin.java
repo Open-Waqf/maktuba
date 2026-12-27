@@ -100,21 +100,21 @@ public class SpikePlugin extends Plugin {
         byte[] bytes = Base64.decode(call.getString("data", ""), Base64.DEFAULT);
         int delay = call.getInt("delayMs", 0);
         main.postDelayed(() -> io.execute(() -> {
-            JSObject r = doWriteCopy(name, bytes);
+            JSObject r = writeCopyTo(getContext(), name, bytes);
             prefs().edit().putString("lastWrite", r.toString()).apply();
             if (r.has("error")) call.reject(r.getString("error")); else call.resolve(r);
         }), delay);
     }
 
-    private JSObject doWriteCopy(String name, byte[] bytes) {
+    static JSObject writeCopyTo(Context ctx, String name, byte[] bytes) {
         JSObject r = new JSObject();
         JSArray steps = new JSArray();
         long t0 = System.currentTimeMillis();
         r.put("at", new java.util.Date().toString());
         try {
-            String tree = prefs().getString("tree", null);
+            String tree = ctx.getSharedPreferences("spike", Context.MODE_PRIVATE).getString("tree", null);
             if (tree == null) throw new IllegalStateException("No folder chosen yet.");
-            DocumentFile dir = DocumentFile.fromTreeUri(getContext(), Uri.parse(tree));
+            DocumentFile dir = DocumentFile.fromTreeUri(ctx, Uri.parse(tree));
             if (dir == null || !dir.canWrite()) throw new IllegalStateException("The folder cannot be written any more.");
             String tmpName = name + ".new";
             DocumentFile stale = dir.findFile(tmpName);
@@ -122,7 +122,7 @@ public class SpikePlugin extends Plugin {
             DocumentFile tmp = dir.createFile("application/octet-stream", tmpName);
             if (tmp == null) throw new IllegalStateException("The provider refused to create a file.");
             steps.put("created as " + tmp.getName());
-            try (OutputStream out = getContext().getContentResolver().openOutputStream(tmp.getUri(), "w")) {
+            try (OutputStream out = ctx.getContentResolver().openOutputStream(tmp.getUri(), "w")) {
                 if (out == null) throw new IllegalStateException("No output stream.");
                 out.write(bytes);
                 out.flush();
@@ -151,6 +151,31 @@ public class SpikePlugin extends Plugin {
         return r;
     }
 
+    /** Plans copies of the record file for later, done by Android's scheduled work with the app closed. */
+    @PluginMethod
+    public void planCopies(PluginCall call) {
+        try {
+            if (!recordFile().exists()) {
+                call.reject("Write the record file first (test 3).");
+                return;
+            }
+            androidx.work.WorkManager wm = androidx.work.WorkManager.getInstance(getContext());
+            wm.cancelAllWorkByTag("spike-copy");
+            prefs().edit().remove("bgLog").apply();
+            JSArray planned = new JSArray();
+            for (int minutes : new int[] {15, 120, 360}) {
+                wm.enqueue(new androidx.work.OneTimeWorkRequest.Builder(CopyWorker.class)
+                    .setInitialDelay(minutes, java.util.concurrent.TimeUnit.MINUTES)
+                    .setInputData(new androidx.work.Data.Builder().putInt("planned", minutes).build())
+                    .addTag("spike-copy").build());
+                planned.put("in " + minutes + " minutes");
+            }
+            call.resolve(new JSObject().put("planned", planned).put("at", new java.util.Date().toString()));
+        } catch (Exception e) {
+            call.reject(String.valueOf(e));
+        }
+    }
+
     @PluginMethod
     public void folderStatus(PluginCall call) {
         io.execute(() -> {
@@ -174,6 +199,7 @@ public class SpikePlugin extends Plugin {
                     r.put("files", files);
                 }
                 r.put("lastWrite", prefs().getString("lastWrite", "none"));
+                r.put("writtenWhileClosed", prefs().getString("bgLog", "nothing yet"));
                 call.resolve(r);
             } catch (Exception e) {
                 call.reject(String.valueOf(e));
