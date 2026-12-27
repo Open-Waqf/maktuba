@@ -4,7 +4,8 @@ A private record of what you owe, what others owe you, and what you keep for oth
 No account, no server, no internet permission.
 
 **State: being built.** You can write an entry, open a person, correct or cancel an entry,
-forgive a debt, take a repayment in another currency, and note what was agreed. For now entries are **not encrypted
+forgive a debt, take a repayment in another currency, note what was agreed, and send one person their
+statement as text. For now entries are **not encrypted
 yet**, so only the test app (Maktuba Dev) saves them. Any other build refuses to save. Use invented data only.
 
 ## Development
@@ -52,7 +53,8 @@ real entries in it.
 - `src/lib/money/`: amounts, balances and the rules for corrections and forgiving. No screen, nothing saved.
 - `src/app/app-root.ts`: which screen is open, and saving.
 - `src/lib/record.ts`: everything the screens show, worked out from the list of changes.
-- `src/lib/`: other logic without a screen. `sentences.ts` says a balance in words.
+- `src/lib/`: other logic without a screen. `sentences.ts` says a balance in words, `statement.ts` writes the text
+  sent to one person.
 - `src/app/`: the screens, and `native.ts` for everything Android.
 - `src/app/store.ts`: temporary. It keeps the changes unencrypted, and goes away with the encrypted record file.
 - `android/app/src/main/java/org/openwaqf/maktuba/`: the small Android side.

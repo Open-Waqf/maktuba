@@ -1,0 +1,30 @@
+# The statement: copied, then Android's own share menu opens over it. Nothing is sent.
+# Starts from the person left by 06-other-currency.yaml.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "group-owedToMe"
+    timeout: 20000
+- tapOn: "Karim.*"
+- tapOn:
+    id: "open-statement"
+- tapOn:
+    id: "copy"
+- assertVisible:
+    id: "send"
+- tapOn:
+    id: "send"
+- extendedWaitUntil:
+    notVisible:
+      id: "send"
+    timeout: 5000
+- back
+- extendedWaitUntil:
+    visible:
+      id: "send"
+    timeout: 5000
+- back
+- assertVisible:
+    id: "open-statement"

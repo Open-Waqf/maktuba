@@ -7,6 +7,8 @@ import type {Theme} from '../lib/theme';
 interface MaktubaPlugin {
     setTheme(options: {theme: Theme}): Promise<void>;
     dial(options: {number: string}): Promise<void>;
+    share(options: {text: string}): Promise<void>;
+    copy(options: {text: string}): Promise<void>;
     about(): Promise<{testBuild: boolean; currency: string}>;
 }
 const Maktuba = registerPlugin<MaktubaPlugin>('Maktuba');
@@ -49,6 +51,32 @@ export function dial(e: Event, number: string): void {
     if (!isNative()) return;
     e.preventDefault();
     void Maktuba.dial({number}).catch(() => {});
+}
+
+const worked = (doing: Promise<unknown>): Promise<boolean> =>
+    doing.then(
+        () => true,
+        () => false,
+    );
+
+/**
+ * Opens the phone's own share menu with this text. The owner chooses the app and the person there:
+ * Maktuba sends nothing. False when the menu could not open.
+ */
+export async function shareText(text: string): Promise<boolean> {
+    if (isNative()) return worked(Maktuba.share({text}));
+    if (!navigator.share) return false;
+    // Closing the browser's menu is not a failure.
+    return navigator.share({text}).then(
+        () => true,
+        (e: unknown) => e instanceof DOMException && e.name === 'AbortError',
+    );
+}
+
+/** Puts the text on the clipboard. False when it could not. */
+export async function copyText(text: string): Promise<boolean> {
+    if (isNative()) return worked(Maktuba.copy({text}));
+    return navigator.clipboard ? worked(navigator.clipboard.writeText(text)) : false;
 }
 
 type About = {testBuild: boolean; currency: string | null};

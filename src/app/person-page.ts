@@ -17,6 +17,7 @@ import {
     type RecordView,
 } from '../lib/record';
 import {balanceSentence, fullSentence, groupSentence, moneyText, sentenceAfter} from '../lib/sentences';
+import {statementLines} from '../lib/statement';
 import {dial} from './native';
 import {
     type Add,
@@ -28,6 +29,8 @@ import {
     type Saved,
     savedLine,
     screenStyles,
+    switchButton,
+    switchStyles,
 } from './ui';
 
 const WORD: Record<Word, MessageKey> = {
@@ -48,6 +51,7 @@ const WORD: Record<Word, MessageKey> = {
 export class PersonPage extends LocalizedElement {
     static styles = [
         screenStyles,
+        switchStyles,
         css`
             h1 {
                 min-width: 0;
@@ -96,38 +100,6 @@ export class PersonPage extends LocalizedElement {
             .doubtful {
                 gap: 0;
                 padding-block: 0;
-            }
-            .switch {
-                display: grid;
-                place-items: center;
-                width: 52px;
-                height: 48px;
-                margin-inline-start: auto;
-                margin-inline-end: -5px;
-                padding: 0;
-                border: 0;
-                background: none;
-            }
-            .switch span {
-                width: 42px;
-                height: 24px;
-                padding: 3px;
-                border-radius: 12px;
-                background: var(--muted);
-            }
-            .switch span::before {
-                content: '';
-                display: block;
-                width: 18px;
-                height: 18px;
-                border-radius: 50%;
-                background: var(--card);
-            }
-            .switch[aria-checked='true'] span {
-                background: var(--accent);
-            }
-            .switch[aria-checked='true'] span::before {
-                margin-inline-start: auto;
             }
             .line {
                 display: block;
@@ -254,10 +226,11 @@ export class PersonPage extends LocalizedElement {
 
     private notes(open: boolean) {
         const {agreed, doubtful} = this.person;
-        if (!open && !agreed) return nothing;
         const edit = () => this.tell('mk-edit', 'agreed');
         return html`<div class="list notes">
-            <button class="item" id="agreed" data-testid="agreed" @click=${edit}>
+            ${
+                open || agreed
+                    ? html`<button class="item" id="agreed" data-testid="agreed" @click=${edit}>
                 ${
                     agreed
                         ? html`<span class="main">
@@ -275,7 +248,9 @@ export class PersonPage extends LocalizedElement {
                         : html`<span class="main">${t('agreed.title')}</span>
                               <span class="more">${t('notes.add')}</span>`
                 }
-            </button>
+            </button>`
+                    : nothing
+            }
             ${
                 owesMe(this.record, this.person.id)
                     ? html`<div class="item doubtful">
@@ -289,20 +264,19 @@ export class PersonPage extends LocalizedElement {
                           >
                               <span aria-hidden="true">?</span>
                           </button>
-                          <button
-                              class="switch"
-                              role="switch"
-                              id="doubtful"
-                              data-testid="doubtful"
-                              aria-labelledby="doubtful-name"
-                              aria-checked=${doubtful ? 'true' : 'false'}
-                              @click=${this.toggleDoubtful}
-                          >
-                              <span></span>
-                          </button>
+                          ${switchButton('doubtful', doubtful, () => this.toggleDoubtful())}
                       </div>`
                     : nothing
             }
+            <button
+                class="item"
+                id="open-statement"
+                data-testid="open-statement"
+                @click=${() => this.tell('mk-statement')}
+            >
+                <span class="main">${t('statement.open')}</span>
+                <span class="flip">${forwardIcon}</span>
+            </button>
         </div>`;
     }
 
@@ -351,7 +325,7 @@ export class PersonPage extends LocalizedElement {
     }
 
     render() {
-        const {balances, person} = this;
+        const {balances, person, record} = this;
         const number = dialable(person.phone);
         return html`
             <header>
@@ -389,7 +363,11 @@ export class PersonPage extends LocalizedElement {
             </header>
             <div class="body">
                 ${this.failed ? html`<p class="problem" role="alert" data-testid="failed">${t('notes.failed')}</p>` : nothing}
-                ${this.open(balances)} ${this.notes(balances.length > 0)}
+                ${this.open(balances)} ${
+                    statementLines(record, person.id).length || person.agreed
+                        ? this.notes(balances.length > 0)
+                        : nothing
+                }
                 ${historyOf(this.record, person.id).map(
                     ({month, lines}) => html`<h2 class="label">${monthText(month, getLocale())}</h2>
                         <ul class="list">

@@ -116,10 +116,41 @@ const EN_MESSAGES = {
     'forgive.verse':
         '“And if someone is in hardship, then [let there be] postponement until [a time of] ease. But if you give [from your right as] charity, then it is better for you, if you only knew.”',
     'forgive.verse_from': 'Al-Baqarah 280 (meaning, Saheeh International)',
+    'forgive.stays': 'It stays in the history, with its date. You can send the statement so {{name}} knows.',
     'forgive.final': 'Forgiving is final. It cannot be undone.',
     'forgive.confirm': 'Confirm forgiving',
     'forgive.more_time': 'Give more time instead',
     'forgive.only_if': 'Write this only if {{name}} said it to you.',
+    'statement.open': 'Statement to send',
+    'statement.title': 'Statement for {{name}}',
+    'statement.language': 'Language of the text',
+    'statement.with_notes': 'Add the notes',
+    'statement.with_agreed': 'Add how we agreed',
+    'statement.send': 'Send (WhatsApp, email…)',
+    'statement.copy': 'Copy the text',
+    'statement.copied': 'Copied',
+    'statement.failed': 'That did not work. The text can also be selected and copied by hand.',
+    'statement.head': 'Statement with {{name}}',
+    'statement.lent': 'I lent {{name}} {{amount}}',
+    'statement.borrowed': 'I borrowed {{amount}} from {{name}}',
+    'statement.repaid': 'I repaid {{name}} {{amount}}',
+    'statement.repaid_in': 'I repaid {{name}} {{paid}}, for {{amount}} of the debt',
+    'statement.repaid_me': '{{name}} repaid me {{amount}}',
+    'statement.repaid_me_in': '{{name}} repaid me {{paid}}, for {{amount}} of the debt',
+    'statement.forgave': 'I forgave {{name}} {{amount}}',
+    'statement.forgave_me': '{{name}} forgave me {{amount}}',
+    'statement.received_to_keep': '{{name}} left {{amount}} with me',
+    'statement.returned': 'I returned {{amount}} to {{name}}',
+    'statement.left_with_them': 'I left {{amount}} with {{name}}',
+    'statement.got_back': '{{name}} returned {{amount}} to me',
+    'statement.note': 'Note: {{note}}',
+    'statement.owes_me': '{{name}} still owes me:',
+    'statement.i_owe': 'I still owe {{name}}:',
+    'statement.amanahs': 'Amanahs',
+    'statement.i_keep': 'I still keep for {{name}}:',
+    'statement.keeps_for_me': '{{name}} still keeps for me:',
+    'statement.nothing': 'Nothing remains',
+    'statement.agreed': 'Agreed: {{what}}',
     'word.lent': 'Lent',
     'word.borrowed': 'Borrowed',
     'word.repayment': 'Repayment',
@@ -255,10 +286,41 @@ const AR_MESSAGES: Messages = {
     'entry.too_much': 'المبلغ أكبر من الدَّين.',
     'forgive.verse': '﴿وَإِن كَانَ ذُو عُسْرَةٍ فَنَظِرَةٌ إِلَىٰ مَيْسَرَةٍ ۚ وَأَن تَصَدَّقُوا۟ خَيْرٌ لَّكُمْ ۖ إِن كُنتُمْ تَعْلَمُونَ﴾',
     'forgive.verse_from': 'البقرة: 280',
+    'forgive.stays': 'يبقى في السجلّ بتاريخه. يمكنك إرسال كشف الحساب لإعلام {{name}}.',
     'forgive.final': 'التنازل نهائي ولا يمكن التراجع عنه.',
     'forgive.confirm': 'تأكيد التنازل',
     'forgive.more_time': 'تمديد الأجل بدلًا من ذلك',
     'forgive.only_if': 'يُسجَّل بعد التأكّد من تنازل {{name}} عن الدَّين.',
+    'statement.open': 'كشف حساب للإرسال',
+    'statement.title': 'كشف حساب {{name}}',
+    'statement.language': 'لغة النص',
+    'statement.with_notes': 'إضافة الملاحظات',
+    'statement.with_agreed': 'إضافة الاتفاق',
+    'statement.send': 'إرسال (واتساب، بريد…)',
+    'statement.copy': 'نسخ النص',
+    'statement.copied': 'تم النسخ',
+    'statement.failed': 'تعذّر ذلك. يمكن أيضًا تحديد النص ونسخه يدويًا.',
+    'statement.head': 'كشف حساب مع {{name}}',
+    'statement.lent': 'أقرضتُ {{name}} {{amount}}',
+    'statement.borrowed': 'اقترضتُ من {{name}} {{amount}}',
+    'statement.repaid': 'سدّدتُ إلى {{name}} {{amount}}',
+    'statement.repaid_in': 'سدّدتُ إلى {{name}} {{paid}} مقابل {{amount}} من الدَّين',
+    'statement.repaid_me': 'استلمتُ من {{name}} {{amount}} سدادًا للدَّين',
+    'statement.repaid_me_in': 'استلمتُ من {{name}} {{paid}} مقابل {{amount}} من الدَّين',
+    'statement.forgave': 'تنازلتُ عن {{amount}} لصالح {{name}}',
+    'statement.forgave_me': 'تنازل من {{name}} عن {{amount}}',
+    'statement.received_to_keep': 'استلمتُ أمانة من {{name}}: {{amount}}',
+    'statement.returned': 'رددتُ أمانة إلى {{name}}: {{amount}}',
+    'statement.left_with_them': 'أودعتُ أمانة لدى {{name}}: {{amount}}',
+    'statement.got_back': 'استرددتُ أمانة من {{name}}: {{amount}}',
+    'statement.note': 'ملاحظة: {{note}}',
+    'statement.owes_me': 'الباقي لي عند {{name}}:',
+    'statement.i_owe': 'الباقي عليّ لصالح {{name}}:',
+    'statement.amanahs': 'الأمانات',
+    'statement.i_keep': 'أمانات {{name}} الباقية عندي:',
+    'statement.keeps_for_me': 'أماناتي الباقية عند {{name}}:',
+    'statement.nothing': 'لم يبقَ شيء',
+    'statement.agreed': 'الاتفاق: {{what}}',
     'word.lent': 'إقراض',
     'word.borrowed': 'اقتراض',
     'word.repayment': 'سداد منّي',
@@ -283,10 +345,14 @@ const AR_MESSAGES: Messages = {
 
 const MESSAGES: Record<Locale, Messages> = {en: EN_MESSAGES, ar: AR_MESSAGES};
 let current: Locale = 'en';
+type Vars = Record<string, string | number>;
 
 /** The text in the current language. {{name}} is replaced by vars.name. */
-export function t(key: MessageKey, vars: Record<string, string | number> = {}): string {
-    return MESSAGES[current][key].replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars[name] ?? ''));
+export const t = (key: MessageKey, vars: Vars = {}): string => tIn(current, key, vars);
+
+/** The same in a chosen language, for a text that someone else will read. */
+export function tIn(locale: Locale, key: MessageKey, vars: Vars = {}): string {
+    return MESSAGES[locale][key].replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars[name] ?? ''));
 }
 
 export const getLocale = (): Locale => current;

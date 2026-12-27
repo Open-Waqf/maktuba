@@ -16,7 +16,7 @@ export type NativeCall = {plugin: string; method: string; options: Record<string
 const METHODS: Record<string, string[]> = {
     App: ['addListener', 'removeListener', 'minimizeApp'],
     SystemBars: ['setStyle'],
-    Maktuba: ['setTheme', 'about', 'dial'],
+    Maktuba: ['setTheme', 'about', 'dial', 'share', 'copy'],
 };
 
 export type FakePhone = {testBuild?: boolean; currency?: string};

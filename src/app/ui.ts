@@ -129,6 +129,101 @@ export const moneyStyles = css`
     }
 `;
 
+/** Two or more choices side by side, or one per line with "up". */
+export const segStyles = css`
+    .seg {
+        display: flex;
+        overflow: hidden;
+        border: 1.5px solid var(--field-line);
+        border-radius: var(--round-m);
+        background: var(--card);
+    }
+    .seg label {
+        position: relative;
+        flex: 1;
+        display: grid;
+    }
+    /* The real radio covers its half, invisible, so every tap and every tool finds it. */
+    .seg input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+    }
+    .seg span {
+        display: grid;
+        place-items: center;
+        min-height: 46px;
+        padding: 8px 6px;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+    /* One choice per line, when each one is a sentence. */
+    .seg.up {
+        flex-direction: column;
+    }
+    .seg.up label + label {
+        border-top: 1px solid var(--line);
+    }
+    .seg input:checked + span {
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 700;
+    }
+`;
+
+export const switchStyles = css`
+    .switch {
+        display: grid;
+        place-items: center;
+        width: 52px;
+        height: 48px;
+        margin-inline-start: auto;
+        margin-inline-end: -5px;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+    .switch span {
+        width: 42px;
+        height: 24px;
+        padding: 3px;
+        border-radius: 12px;
+        background: var(--muted);
+    }
+    .switch span::before {
+        content: '';
+        display: block;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--card);
+    }
+    .switch[aria-checked='true'] span {
+        background: var(--accent);
+    }
+    .switch[aria-checked='true'] span::before {
+        margin-inline-start: auto;
+    }
+`;
+
+/** An on/off switch. Its name is the element with the id "<id>-name". */
+export const switchButton = (id: string, on: boolean | undefined, change: () => void) =>
+    html`<button
+        class="switch"
+        role="switch"
+        id=${id}
+        data-testid=${id}
+        aria-labelledby="${id}-name"
+        aria-checked=${on ? 'true' : 'false'}
+        @click=${change}
+    >
+        <span></span>
+    </button>`;
+
 /** The parts every screen is made of, from the approved mockup. Nothing tappable is under 44 px. */
 export const screenStyles = css`
     * {

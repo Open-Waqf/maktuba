@@ -9,7 +9,16 @@ import {type Change, currenciesUsed, debtsPaidBy, type Person, type RecordView} 
 import {isolate, moneyText, nothingSentence, sentenceAfter} from '../lib/sentences';
 import './pick-currency';
 import './pick-person';
-import {cancelSheet, closeIcon, downIcon, initial, LocalizedElement, moneyStyles, screenStyles} from './ui';
+import {
+    cancelSheet,
+    closeIcon,
+    downIcon,
+    initial,
+    LocalizedElement,
+    moneyStyles,
+    screenStyles,
+    segStyles,
+} from './ui';
 
 const NOTE_MAX = 500;
 
@@ -32,6 +41,7 @@ export class EntryPage extends LocalizedElement {
     static styles = [
         screenStyles,
         moneyStyles,
+        segStyles,
         css`
             .change {
                 flex: none;
@@ -43,50 +53,8 @@ export class EntryPage extends LocalizedElement {
                 color: var(--accent);
                 font-size: var(--size-s);
             }
-            .seg {
-                display: flex;
-                overflow: hidden;
-                border: 1.5px solid var(--field-line);
-                border-radius: var(--round-m);
-                background: var(--card);
-            }
-            .seg label {
-                position: relative;
-                flex: 1;
-                display: grid;
-            }
-            /* The real radio covers its half, invisible, so every tap and every tool finds it. */
-            .seg input {
-                position: absolute;
-                inset: 0;
-                width: 100%;
-                height: 100%;
-                margin: 0;
-                opacity: 0;
-                cursor: pointer;
-            }
-            .seg span {
-                display: grid;
-                place-items: center;
-                min-height: 46px;
-                padding: 8px 6px;
-                text-align: center;
-                overflow-wrap: anywhere;
-            }
-            /* One choice per line, when each one is a sentence. */
-            .seg.up {
-                flex-direction: column;
-            }
-            .seg.up label + label {
-                border-top: 1px solid var(--line);
-            }
             .rate {
                 margin-bottom: 12px;
-            }
-            .seg input:checked + span {
-                background: var(--accent);
-                color: var(--on-accent);
-                font-weight: 700;
             }
             .cancel {
                 display: block;

@@ -53,6 +53,9 @@ export class ForgivePage extends LocalizedElement {
                 line-height: 1.9;
                 text-align: center;
             }
+            .verse + .hint {
+                margin-top: 16px;
+            }
             .verse small {
                 display: block;
                 font-size: var(--size-xs);
@@ -205,7 +208,8 @@ export class ForgivePage extends LocalizedElement {
                     mine
                         ? html`<p class="verse" data-testid="verse">
                               ${t('forgive.verse')}<small>${t('forgive.verse_from')}</small>
-                          </p>`
+                          </p>
+                          <p class="hint" data-testid="stays">${t('forgive.stays', {name})}</p>`
                         : html`<p class="hint" data-testid="only-if">${t('forgive.only_if', {name})}</p>`
                 }
             </div>

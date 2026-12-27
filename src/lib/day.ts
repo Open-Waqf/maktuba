@@ -24,6 +24,10 @@ export const dayText = (day: string, locale: Locale, now = today()): string =>
         ...(day.slice(0, 4) !== now.slice(0, 4) && {year: 'numeric'}),
     });
 
+/** "27 December 2026", or "27 Dec 2026": for a text that is read later, or by someone else. */
+export const dayFull = (day: string, locale: Locale, month: 'long' | 'short'): string =>
+    write(day, locale, {day: 'numeric', month, year: 'numeric'});
+
 /** "27 Dec", for a line under the name of its month. */
 export const dayInMonth = (day: string, locale: Locale): string =>
     write(day, locale, {day: 'numeric', month: 'short'});

@@ -6,8 +6,11 @@ Maktuba is being built. This page describes what the current version does, and g
   write, **not encrypted yet**: use invented data only. Any other build refuses to save entries.
 - **Phone numbers** are typed by you. The app does not read your contacts, and never calls: the phone button opens
   your phone's own dialler with the number, and you decide.
+- **A statement** is sent only by you: the app shows the text, then opens your phone's own share menu, where you choose
+  the app and the person. It holds one person's entries. Notes are left out unless you add them, and cancelled entries
+  or the "doubtful" mark are never in it. After that, the app you chose has the text.
 - **What is read from the phone.** The country in its settings, to suggest the first currency. It is not kept.
-- **No internet.** The app does not have the internet permission, so it cannot send anything.
+- **No internet.** The app does not have the internet permission, so it cannot send anything by itself.
 - **No tracking.** No analytics, crash reporting or advertising library is inside. `npm run check:android` reads
   the built app to prove it.
 - **Android's own backup** is allowed to carry one folder, the one made for the encrypted record. It is empty today.

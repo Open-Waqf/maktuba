@@ -15,6 +15,8 @@ import type {PersonForm} from './person-form';
 import './person-form';
 import type {PersonPage} from './person-page';
 import './person-page';
+import type {StatementPage} from './statement-page';
+import './statement-page';
 import {load, save} from './store';
 import {type Add, LocalizedElement, type Saved} from './ui';
 
@@ -54,6 +56,8 @@ export class AppRoot extends LocalizedElement {
     @state() private writing: Writing | null = null;
     /** The debt being forgiven, of the person whose page is open. */
     @state() private forgiving: Balance | null = null;
+    /** The statement of that person is open. */
+    @state() private stating = false;
     @state() private saved: Saved = null;
     @state() private unfolded = false;
     /** How far each page was scrolled, to come back to the same place. */
@@ -68,6 +72,7 @@ export class AppRoot extends LocalizedElement {
     @query('mk-person-form') private form!: PersonForm | null;
     @query('mk-entry') private entry!: EntryPage | null;
     @query('mk-forgive') private forgive!: ForgivePage | null;
+    @query('mk-statement') private statement!: StatementPage | null;
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -93,6 +98,10 @@ export class AppRoot extends LocalizedElement {
             }
             if (this.forgive) {
                 this.forgive.back();
+                return true;
+            }
+            if (this.statement) {
+                this.statement.back();
                 return true;
             }
             if (this.form) {
@@ -209,6 +218,15 @@ export class AppRoot extends LocalizedElement {
                 @mk-save=${this.keep}
                 @mk-edit=${this.edit}
             ></mk-forgive>`;
+        if (person && this.stating)
+            return html`<mk-statement
+                .record=${record}
+                .person=${person}
+                @mk-close=${() => {
+                    this.stating = false;
+                    void this.scrollBack();
+                }}
+            ></mk-statement>`;
         if (person && this.editing)
             return html`<mk-person-form
                 .record=${record}
@@ -229,6 +247,12 @@ export class AppRoot extends LocalizedElement {
                 .failed=${this.failed}
                 @mk-edit=${this.edit}
                 @mk-cancel=${this.cancel}
+                @mk-statement=${() => {
+                    this.remember();
+                    this.saved = null;
+                    this.failed = false;
+                    this.stating = true;
+                }}
                 @mk-forgive=${(e: CustomEvent<Balance>) => {
                     this.remember();
                     this.saved = null;
