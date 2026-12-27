@@ -134,14 +134,6 @@ export class EntryPage extends LocalizedElement {
                 font-weight: 400;
                 color: var(--muted);
             }
-            .problem {
-                margin: 0 0 12px;
-                padding: 10px 12px;
-                border-radius: var(--round-m);
-                background: var(--warn-bg);
-                color: var(--warn);
-                font-size: var(--size-s);
-            }
             .cancel {
                 display: block;
                 width: 100%;
@@ -492,7 +484,10 @@ export class EntryPage extends LocalizedElement {
                     <div class="list">
                         <div class="item">
                             <span class="badge" aria-hidden="true">${initial(person.name)}</span>
-                            <span class="main" data-testid="entry-person"><bdi>${person.name}</bdi></span>
+                            <span class="main">
+                                <bdi data-testid="entry-person">${person.name}</bdi>
+                                ${person.about ? html`<small><bdi>${person.about}</bdi></small>` : nothing}
+                            </span>
                             <button
                                 class="change"
                                 id="change-person"

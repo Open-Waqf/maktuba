@@ -1,7 +1,19 @@
 import {describe, expect, it} from 'vitest';
 import {parseAmount} from '../../src/lib/money/amount';
 import type {Movement} from '../../src/lib/money/entry';
-import {type Change, currenciesUsed, GROUPS, historyOf, rowsOf, settledOf, view} from '../../src/lib/record';
+import {
+    type Change,
+    currenciesUsed,
+    dialable,
+    GROUPS,
+    historyOf,
+    namesakes,
+    type Person,
+    rowsOf,
+    settleDoubts,
+    settledOf,
+    view,
+} from '../../src/lib/record';
 
 let n = 0;
 const person = (id: string, name = id): Change => ({type: 'person', id, name});
@@ -103,5 +115,49 @@ describe('one person', () => {
         const only = move('z', 'gave', '5', 'EUR', {date: '2026-10-01'});
         const more: Change[] = [...all, person('z'), only, {type: 'cancellation', id: 'd', cancels: only.id}];
         expect(settledOf(view(more)).map((r) => `${r.person.id} ${r.date}`)).toEqual(['z 2026-10-01']);
+    });
+});
+
+describe('doubtful', () => {
+    const samir: Person = {type: 'person', id: 's', name: 'Samir', about: 'work', doubtful: true};
+    const lent = move('s', 'gave', '100', 'EUR');
+    const all: Change[] = [samir, lent, move('s', 'gave', '5', 'MAD')];
+    const doubtful = (more: Change[]) => view([...all, ...settleDoubts(all, more)]).people.get('s')?.doubtful;
+    it('stays while anything is still owed, in any currency', () => {
+        const part = [move('s', 'received', '100', 'EUR')];
+        expect(settleDoubts(all, part)).toEqual(part);
+        expect(doubtful(part)).toBe(true);
+    });
+    it('goes off when nothing is owed any more, and nothing else about the person changes', () => {
+        const paid = [move('s', 'received', '100', 'EUR'), move('s', 'received', '6', 'MAD')];
+        expect(settleDoubts(all, paid).slice(2)).toEqual([
+            {type: 'person', id: 's', name: 'Samir', about: 'work'},
+        ]);
+        expect(doubtful(paid)).toBeUndefined();
+    });
+    it('goes off when the debt is cancelled or moved to someone else', () => {
+        const only: Change[] = [samir, lent, person('k')];
+        const cut: Change[] = [{type: 'cancellation', id: 'c', cancels: lent.id}];
+        const moved = [move('k', 'gave', '100', 'EUR', {replaces: lent.id})];
+        for (const change of [cut, moved]) expect(settleDoubts(only, change)).toHaveLength(2);
+    });
+    it('an amanah they keep for me does not count as a debt', () => {
+        const left = [samir, move('s', 'gave', '9', 'EUR', {kind: 'amanah'})];
+        expect(settleDoubts(left, [])).toHaveLength(1);
+    });
+});
+
+describe('telling people apart', () => {
+    it('finds the same name written in another way', () => {
+        const people = [person('a', 'Karim'), person('b', ' karim '), person('c', 'Karima')] as Person[];
+        expect([...namesakes(people)]).toEqual(['a', 'b']);
+        expect(namesakes([person('d', 'خديجة'), person('e', 'خديجه')] as Person[]).size).toBe(2);
+    });
+    it('dials digits only, never an order to the network', () => {
+        expect(dialable('+212 6-00 (00) 11')).toBe('+21260000 11'.replace(' ', ''));
+        expect(dialable('٠٦١٢')).toBe('0612');
+        expect(dialable('*21*0600#')).toBe('210600');
+        expect(dialable('ask his brother')).toBe('');
+        expect(dialable()).toBe('');
     });
 });

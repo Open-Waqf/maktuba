@@ -1,11 +1,22 @@
 // record.ts: everything the owner wrote, as a list of changes that only grows.
+import {latinDigits} from './money/amount';
 import type {Cancellation, Entry} from './money/entry';
 import {type Balance, type Cancelled, type Ledger, type Line, ledger} from './money/ledger';
+import {fold} from './search';
 
+/** A person as last written: every change carries all of it, and replaces the one before. */
 export interface Person {
     readonly type: 'person';
     readonly id: string;
     readonly name: string;
+    /** "neighbour", "my aunt" */
+    readonly about?: string;
+    /** As typed. `dialable` makes the number to dial. */
+    readonly phone?: string;
+    /** How the two agreed it comes back. Only to read: the app never reminds. */
+    readonly agreed?: {readonly text?: string; readonly by?: string};
+    /** What this person owes me may never come back. Goes off when nothing is owed any more. */
+    readonly doubtful?: true;
 }
 
 /** One thing the owner did. A later change to the same person replaces the earlier one. */
@@ -34,6 +45,32 @@ export function view(changes: readonly Change[]): RecordView {
     const recent = [...people.values()].sort((a, b) => (last.get(b.id) ?? -1) - (last.get(a.id) ?? -1));
     return {people, entries, cancelled, ledger: ledger(entries, cancelled), recent};
 }
+
+export const owesMe = (record: RecordView, person: string): boolean =>
+    record.ledger.balances.some((b) => b.person === person && groupOf(b) === 'owedToMe');
+
+/**
+ * The changes to write, with "doubtful" taken off everyone who will owe nothing after them.
+ * Otherwise a debt made next year would start as doubtful.
+ */
+export function settleDoubts(written: readonly Change[], added: readonly Change[]): readonly Change[] {
+    const after = view([...written, ...added]);
+    const over = [...after.people.values()].filter((p) => p.doubtful && !owesMe(after, p.id));
+    return [...added, ...over.map(({doubtful: _, ...person}): Person => person)];
+}
+
+/** People who share their name with someone else, so a list has to say which one it is. */
+export function namesakes(people: Iterable<Person>): ReadonlySet<string> {
+    const byName = new Map<string, string[]>();
+    for (const {id, name} of people) byName.set(fold(name), [...(byName.get(fold(name)) ?? []), id]);
+    return new Set([...byName.values()].filter((ids) => ids.length > 1).flat());
+}
+
+/** The number to dial, or "" when there is none. No * or #: those give orders to the network. */
+export const dialable = (phone = ''): string => {
+    const digits = latinDigits(phone).replace(/\D/g, '');
+    return digits && (/^\s*\+/.test(phone) ? `+${digits}` : digits);
+};
 
 /** The four groups of the home screen, in the order they are shown: duties first. */
 export const GROUPS = ['iOwe', 'iKeep', 'owedToMe', 'keptForMe'] as const;

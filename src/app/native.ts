@@ -6,6 +6,7 @@ import type {Theme} from '../lib/theme';
 /** The Android side: MaktubaPlugin.java. */
 interface MaktubaPlugin {
     setTheme(options: {theme: Theme}): Promise<void>;
+    dial(options: {number: string}): Promise<void>;
     about(): Promise<{testBuild: boolean; currency: string}>;
 }
 const Maktuba = registerPlugin<MaktubaPlugin>('Maktuba');
@@ -38,6 +39,16 @@ export function onBackButton(handled: () => boolean): void {
     void App.addListener('backButton', () => {
         if (!handled()) void App.minimizeApp();
     });
+}
+
+/**
+ * Shows a number in the phone's own dialler, without calling. In a browser the link itself
+ * does the work. A device without a dialler does nothing.
+ */
+export function dial(e: Event, number: string): void {
+    if (!isNative()) return;
+    e.preventDefault();
+    void Maktuba.dial({number}).catch(() => {});
 }
 
 type About = {testBuild: boolean; currency: string | null};

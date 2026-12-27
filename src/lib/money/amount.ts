@@ -31,7 +31,7 @@ export function withDecimals(money: Money, decimals: number): Money {
 }
 
 /** Arabic (٠-٩) and Persian (۰-۹) digits as 0-9. */
-const latinDigits = (text: string): string =>
+export const latinDigits = (text: string): string =>
     text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) & 0xf));
 
 /**

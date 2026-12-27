@@ -3,7 +3,16 @@ import {customElement, property, query} from 'lit/decorators.js';
 import {dayText} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatMoney} from '../lib/money/amount';
-import {GROUPS, type Group, type RecordView, type Row, rowsOf, settledOf} from '../lib/record';
+import {
+    GROUPS,
+    type Group,
+    namesakes,
+    type Person,
+    type RecordView,
+    type Row,
+    rowsOf,
+    settledOf,
+} from '../lib/record';
 import {isolate, moneyText} from '../lib/sentences';
 import {type Add, downIcon, LocalizedElement, plusIcon, type Saved, savedLine, screenStyles} from './ui';
 
@@ -30,26 +39,6 @@ export class HomePage extends LocalizedElement {
             }
             .group h2 {
                 margin: 0;
-            }
-            .what {
-                display: grid;
-                place-items: center;
-                width: 44px;
-                height: 44px;
-                padding: 0;
-                border: 0;
-                background: none;
-                color: var(--muted);
-            }
-            .what span {
-                display: grid;
-                place-items: center;
-                width: 22px;
-                height: 22px;
-                border: 1.5px solid currentColor;
-                border-radius: 50%;
-                font-size: var(--size-xs);
-                font-weight: 800;
             }
             .empty {
                 display: grid;
@@ -120,13 +109,21 @@ export class HomePage extends LocalizedElement {
         return true;
     }
 
+    /** One short line under a name: which of two namesakes, or doubtful, or the day. */
+    private under(list: string, person: Person, date: string) {
+        if (person.about && namesakes(this.record.people.values()).has(person.id))
+            return html`<bdi>${person.about}</bdi>`;
+        if (person.doubtful && list === 'owedToMe') return t('doubtful.title');
+        return dayText(date, getLocale());
+    }
+
     private row(name: string, {person, balances, date}: Row) {
         return html`<li>
             <div class="item" data-testid="row-${name}">
                 <button class="open" data-testid="open" @click=${() => this.tell('mk-open', person)}>
                     <span class="main">
                         <bdi>${person.name}</bdi>
-                        <small>${dayText(date, getLocale())}</small>
+                        <small>${this.under(name, person, date)}</small>
                     </span>
                     <span>${balances.map((b) => html`<span class="amount">${formatMoney(b)}</span>`)}</span>
                 </button>

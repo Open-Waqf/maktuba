@@ -1,0 +1,28 @@
+# The switch and the agreement, with the real keyboard, found again after a restart.
+# Starts from the person left by 03-person.yaml.
+# A notification that pops up at the top covers the name: if a tap there fails, run it again.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "group-owedToMe"
+    timeout: 20000
+- tapOn: "Karim.*"
+- tapOn:
+    id: "doubtful"
+- tapOn:
+    id: "agreed"
+- inputText: "In June"
+- tapOn:
+    id: "form-save"
+- assertVisible: "(?s).*In June.*"
+- tapOn:
+    id: "person-about"
+- tapOn:
+    id: "phone"
+- inputText: "0600000000"
+- tapOn:
+    id: "form-save"
+- assertVisible:
+    id: "call"

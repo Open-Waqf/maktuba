@@ -1,7 +1,7 @@
 import {css, html} from 'lit';
 import {customElement, query, state} from 'lit/decorators.js';
 import {decimalsOf} from '../lib/money/currencies';
-import {type Change, type Person, view} from '../lib/record';
+import {type Change, type Person, settleDoubts, view} from '../lib/record';
 import type {EntryPage} from './entry-page';
 import './entry-page';
 import type {HomePage} from './home-page';
@@ -9,6 +9,8 @@ import './home-page';
 import type {Movement} from '../lib/money/entry';
 import type {Balance} from '../lib/money/ledger';
 import {about, onBackButton} from './native';
+import type {PersonForm} from './person-form';
+import './person-form';
 import type {PersonPage} from './person-page';
 import './person-page';
 import {load, save} from './store';
@@ -45,6 +47,8 @@ export class AppRoot extends LocalizedElement {
     @state() private ready = false;
     /** The id of the person whose page is open. */
     @state() private opened: string | null = null;
+    /** What is being changed about that person. */
+    @state() private editing: 'about' | 'agreed' | null = null;
     @state() private writing: Writing | null = null;
     @state() private saved: Saved = null;
     @state() private unfolded = false;
@@ -57,6 +61,7 @@ export class AppRoot extends LocalizedElement {
     private saving = false;
     @query('mk-home') private home!: HomePage | null;
     @query('mk-person-page') private page!: PersonPage | null;
+    @query('mk-person-form') private form!: PersonForm | null;
     @query('mk-entry') private entry!: EntryPage | null;
 
     connectedCallback(): void {
@@ -81,6 +86,10 @@ export class AppRoot extends LocalizedElement {
                 this.entry.back();
                 return true;
             }
+            if (this.form) {
+                this.form.back();
+                return true;
+            }
             if (this.page) {
                 this.page.back();
                 return true;
@@ -89,17 +98,28 @@ export class AppRoot extends LocalizedElement {
         });
     }
 
-    private async keep(e: CustomEvent<Change[]>) {
-        if (this.saving || !this.writing) return;
+    /** Writes everything or nothing. False when it could not. One at a time. */
+    private async store(added: readonly Change[]): Promise<boolean> {
         this.saving = true;
         try {
-            this.record = view(await save(e.detail));
+            this.record = view(await save(settleDoubts(await load(), added)));
+            this.failed = false;
+            return true;
         } catch {
             this.failed = true;
-            return;
+            return false;
         } finally {
             this.saving = false;
         }
+    }
+
+    private async keepPerson(e: CustomEvent<Person>) {
+        if (this.saving || !(await this.store([e.detail]))) return;
+        this.editing = null;
+    }
+
+    private async keep(e: CustomEvent<Change[]>) {
+        if (this.saving || !this.writing || !(await this.store(e.detail))) return;
         this.stopWriting();
         const entry = e.detail.find((c) => c.type === 'movement');
         this.saved = entry ? {entry} : 'cancelled';
@@ -118,6 +138,7 @@ export class AppRoot extends LocalizedElement {
     private write(writing: Partial<Writing>) {
         this.remember();
         this.saved = null;
+        this.failed = false;
         this.writing = {person: null, old: null, full: null, ...writing};
     }
 
@@ -150,13 +171,33 @@ export class AppRoot extends LocalizedElement {
                 @mk-close=${this.stopWriting}
                 @mk-save=${this.keep}
             ></mk-entry>`;
+        if (person && this.editing)
+            return html`<mk-person-form
+                .record=${record}
+                .person=${person}
+                .topic=${this.editing}
+                .failed=${this.failed}
+                @mk-close=${() => {
+                    this.editing = null;
+                    this.failed = false;
+                }}
+                @mk-person-save=${this.keepPerson}
+            ></mk-person-form>`;
         if (person)
             return html`<mk-person-page
                 .record=${record}
                 .person=${person}
                 .saved=${saved}
+                .failed=${this.failed}
+                @mk-edit=${(e: CustomEvent<'about' | 'agreed'>) => {
+                    this.saved = null;
+                    this.failed = false;
+                    this.editing = e.detail;
+                }}
+                @mk-person-save=${this.keepPerson}
                 @mk-close=${() => {
                     this.opened = null;
+                    this.failed = false;
                     this.saved = null;
                     void this.scrollBack();
                 }}

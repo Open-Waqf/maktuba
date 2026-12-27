@@ -34,6 +34,10 @@ export const closeIcon = icon(svg`<path d="M6 6l12 12M18 6L6 18" />`);
 export const plusIcon = icon(svg`<path d="M12 5v14M5 12h14" />`);
 export const downIcon = icon(svg`<path d="M7 10l5 5 5-5" />`);
 export const backIcon = icon(svg`<path d="M15 5l-7 7 7 7" />`);
+export const forwardIcon = icon(svg`<path d="M9 5l7 7-7 7" />`);
+export const phoneIcon = icon(
+    svg`<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />`,
+);
 export const checkIcon = icon(svg`<path d="M5 12.5l4.5 4.5L19 7.5" />`);
 
 /** Sent with "mk-add": the person when already known, and the balance to pay in full. */
@@ -112,6 +116,7 @@ export const screenStyles = css`
         cursor: pointer;
     }
     button:focus-visible,
+    a:focus-visible,
     .seg input:focus-visible + span {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
@@ -205,6 +210,35 @@ export const screenStyles = css`
         font-size: var(--size-xs);
         color: var(--muted);
     }
+    .what {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--muted);
+    }
+    .what span {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        border: 1.5px solid currentColor;
+        border-radius: 50%;
+        font-size: var(--size-xs);
+        font-weight: 800;
+    }
+    .problem {
+        margin: 0 0 12px;
+        padding: 10px 12px;
+        border-radius: var(--round-m);
+        background: var(--warn-bg);
+        color: var(--warn);
+        font-size: var(--size-s);
+    }
     .badge {
         flex: none;
         display: grid;
@@ -273,6 +307,22 @@ export const screenStyles = css`
         border: 1.5px solid var(--field-line);
         border-radius: var(--round-m);
         background: var(--card);
+    }
+    textarea.input {
+        resize: none;
+        min-height: 96px;
+    }
+    /* A phone number reads left to right, and starts where the page starts. */
+    :host-context([dir='rtl']) .input.phone {
+        text-align: right;
+    }
+    .hint {
+        margin: 0;
+        padding: 9px 11px;
+        border: 1px dashed var(--field-line);
+        border-radius: var(--round-m);
+        font-size: var(--size-s);
+        color: var(--muted);
     }
     .input::placeholder {
         color: var(--muted);

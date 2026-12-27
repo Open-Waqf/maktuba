@@ -15,7 +15,7 @@ appId: ${APP_ID}
 - tapOn:
     id: "save"
 - assertVisible:
-    id: "person-name"
+    id: "person-about"
 - assertNotVisible:
     id: "person-full"
 - tapOn:

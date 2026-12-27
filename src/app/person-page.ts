@@ -1,12 +1,31 @@
 import {css, html, nothing} from 'lit';
 import {customElement, property, query} from 'lit/decorators.js';
-import {dayInMonth, monthText} from '../lib/day';
+import {dayInMonth, dayText, monthText} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatMoney} from '../lib/money/amount';
 import type {Balance, Line, Word} from '../lib/money/ledger';
-import {GROUPS, type Group, groupOf, historyOf, type Person, type RecordView} from '../lib/record';
+import {
+    dialable,
+    GROUPS,
+    type Group,
+    groupOf,
+    historyOf,
+    owesMe,
+    type Person,
+    type RecordView,
+} from '../lib/record';
 import {fullSentence, groupSentence} from '../lib/sentences';
-import {type Add, backIcon, LocalizedElement, type Saved, savedLine, screenStyles} from './ui';
+import {dial} from './native';
+import {
+    type Add,
+    backIcon,
+    forwardIcon,
+    LocalizedElement,
+    phoneIcon,
+    type Saved,
+    savedLine,
+    screenStyles,
+} from './ui';
 
 const WORD: Record<Word, MessageKey> = {
     lent: 'word.lent',
@@ -28,7 +47,84 @@ export class PersonPage extends LocalizedElement {
         screenStyles,
         css`
             h1 {
+                min-width: 0;
+            }
+            .who {
+                display: block;
+                min-width: 44px;
+                min-height: 44px;
+                padding: 0;
+                border: 0;
+                background: none;
+                font-weight: 700;
+                text-align: start;
                 overflow-wrap: anywhere;
+            }
+            .who small {
+                display: block;
+                font-size: var(--size-xs);
+                font-weight: 400;
+                color: var(--muted);
+            }
+            .who small.link {
+                font-weight: 600;
+                color: var(--accent);
+            }
+            a.round {
+                color: var(--accent);
+            }
+            .notes {
+                margin-top: 8px;
+            }
+            .notes .item {
+                overflow-wrap: anywhere;
+            }
+            .notes .text {
+                white-space: pre-line;
+            }
+            .notes .more {
+                color: var(--accent);
+                font-weight: 600;
+            }
+            .notes .svg {
+                flex: none;
+                color: var(--muted);
+            }
+            .doubtful {
+                gap: 0;
+                padding-block: 0;
+            }
+            .switch {
+                display: grid;
+                place-items: center;
+                width: 52px;
+                height: 48px;
+                margin-inline-start: auto;
+                margin-inline-end: -5px;
+                padding: 0;
+                border: 0;
+                background: none;
+            }
+            .switch span {
+                width: 42px;
+                height: 24px;
+                padding: 3px;
+                border-radius: 12px;
+                background: var(--muted);
+            }
+            .switch span::before {
+                content: '';
+                display: block;
+                width: 18px;
+                height: 18px;
+                border-radius: 50%;
+                background: var(--card);
+            }
+            .switch[aria-checked='true'] span {
+                background: var(--accent);
+            }
+            .switch[aria-checked='true'] span::before {
+                margin-inline-start: auto;
             }
             .open {
                 padding: 12px 14px;
@@ -75,11 +171,15 @@ export class PersonPage extends LocalizedElement {
     @property({attribute: false}) record!: RecordView;
     @property({attribute: false}) person!: Person;
     @property({attribute: false}) saved: Saved = null;
-    @query('dialog') private sheet!: HTMLDialogElement | null;
+    /** The last tap on the switch could not be saved. */
+    @property({type: Boolean}) failed = false;
+    @query('#which-sheet') private sheet!: HTMLDialogElement | null;
+    @query('#doubtful-sheet') private doubtfulSheet!: HTMLDialogElement;
 
     /** Back closes the list of balances, then the page. */
     back(): void {
         if (this.sheet?.open) this.sheet.close();
+        else if (this.doubtfulSheet.open) this.doubtfulSheet.close();
         else this.tell('mk-close');
     }
 
@@ -98,6 +198,65 @@ export class PersonPage extends LocalizedElement {
         };
         return html`<div class="open" id="person-open" data-testid="person-open">
             ${balances.length ? GROUPS.map(sentence) : html`<p>${t('who.nothing')}</p>`}
+        </div>`;
+    }
+
+    private toggleDoubtful() {
+        const {doubtful, ...person} = this.person;
+        this.tell<Person>('mk-person-save', doubtful ? person : {...person, doubtful: true});
+    }
+
+    private notes(open: boolean) {
+        const {agreed, doubtful} = this.person;
+        if (!open && !agreed) return nothing;
+        const edit = () => this.tell('mk-edit', 'agreed');
+        return html`<div class="list notes">
+            <button class="item" id="agreed" data-testid="agreed" @click=${edit}>
+                ${
+                    agreed
+                        ? html`<span class="main">
+                                  <small>${t('agreed.title')}</small>
+                                  ${agreed.text ? html`<span class="text" dir="auto">${agreed.text}</span>` : nothing}
+                                  ${
+                                      agreed.by
+                                          ? html`<small>
+                                                ${t('agreed.by_day', {day: dayText(agreed.by, getLocale())})}
+                                            </small>`
+                                          : nothing
+                                  }
+                              </span>
+                              <span class="flip">${forwardIcon}</span>`
+                        : html`<span class="main">${t('agreed.title')}</span>
+                              <span class="more">${t('notes.add')}</span>`
+                }
+            </button>
+            ${
+                owesMe(this.record, this.person.id)
+                    ? html`<div class="item doubtful">
+                          <span id="doubtful-name">${t('doubtful.title')}</span>
+                          <button
+                              class="what"
+                              id="what-doubtful"
+                              data-testid="what-doubtful"
+                              aria-label=${t('amanah.what')}
+                              @click=${() => this.doubtfulSheet.showModal()}
+                          >
+                              <span aria-hidden="true">?</span>
+                          </button>
+                          <button
+                              class="switch"
+                              role="switch"
+                              id="doubtful"
+                              data-testid="doubtful"
+                              aria-labelledby="doubtful-name"
+                              aria-checked=${doubtful ? 'true' : 'false'}
+                              @click=${this.toggleDoubtful}
+                          >
+                              <span></span>
+                          </button>
+                      </div>`
+                    : nothing
+            }
         </div>`;
     }
 
@@ -146,6 +305,7 @@ export class PersonPage extends LocalizedElement {
 
     render() {
         const {balances, person} = this;
+        const number = dialable(person.phone);
         return html`
             <header>
                 <button
@@ -157,10 +317,32 @@ export class PersonPage extends LocalizedElement {
                 >
                     <span class="flip">${backIcon}</span>
                 </button>
-                <h1 id="person-name" data-testid="person-name"><bdi>${person.name}</bdi></h1>
+                <h1>
+                    <button
+                        class="who"
+                        id="person-about"
+                        data-testid="person-about"
+                        @click=${() => this.tell('mk-edit', 'about')}
+                    >
+                        <bdi data-testid="person-name">${person.name}</bdi>
+                        ${
+                            person.about
+                                ? html`<small><bdi>${person.about}</bdi></small>`
+                                : html`<small class="link">${t('about.title')}</small>`
+                        }
+                    </button>
+                </h1>
+                ${
+                    number
+                        ? html`<a class="round" id="call" data-testid="call" href="tel:${number}" @click=${(e: Event) => dial(e, number)} aria-label=${t('about.call')}>
+                              ${phoneIcon}
+                          </a>`
+                        : nothing
+                }
             </header>
             <div class="body">
-                ${this.open(balances)}
+                ${this.failed ? html`<p class="problem" role="alert" data-testid="failed">${t('notes.failed')}</p>` : nothing}
+                ${this.open(balances)} ${this.notes(balances.length > 0)}
                 ${historyOf(this.record, person.id).map(
                     ({month, lines}) => html`<h2 class="label">${monthText(month, getLocale())}</h2>
                         <ul class="list">
@@ -180,7 +362,15 @@ export class PersonPage extends LocalizedElement {
                 </button>
                 ${this.full(balances)}
             </div>
-            <dialog aria-labelledby="which-title" data-testid="which-sheet">
+            <dialog id="doubtful-sheet" aria-labelledby="doubtful-title" data-testid="doubtful-sheet">
+                <h2 id="doubtful-title">${t('doubtful.title')}</h2>
+                <p>${t('doubtful.1')}</p>
+                <p>${t('doubtful.2')}</p>
+                <button class="btn ghost" id="doubtful-ok" data-testid="doubtful-ok" @click=${() => this.doubtfulSheet.close()}>
+                    ${t('amanah.ok')}
+                </button>
+            </dialog>
+            <dialog id="which-sheet" aria-labelledby="which-title" data-testid="which-sheet">
                 <h2 id="which-title">${t('person.which')}</h2>
                 <ul class="list">
                     ${balances.map(

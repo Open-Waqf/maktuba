@@ -28,7 +28,7 @@ export class PickPerson extends LocalizedElement {
         return html`<li>
             <button class="item" data-testid="person" @click=${() => this.choose(person)}>
                 <span class="badge" aria-hidden="true">${initial(person.name)}</span>
-                <span class="main"><bdi>${person.name}</bdi><small>${detail}</small></span>
+                <span class="main"><bdi>${person.name}</bdi><small>${person.about ? html`<bdi>${person.about}</bdi> · ` : nothing}${detail}</small></span>
             </button>
         </li>`;
     }
@@ -39,7 +39,7 @@ export class PickPerson extends LocalizedElement {
                 .filter((b) => b.person === p.id)
                 .map(balanceShort)
                 .join(' · ');
-        const people = this.record.recent.filter((p) => matches(p.name, name));
+        const people = this.record.recent.filter((p) => matches(`${p.name} ${p.about ?? ''}`, name));
         return html`<ul class="list">
             ${people.map((p) => this.row(p, open(p) || t('who.nothing')))}
             <li>
