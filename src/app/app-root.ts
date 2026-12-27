@@ -17,6 +17,8 @@ import type {PersonPage} from './person-page';
 import './person-page';
 import type {StatementPage} from './statement-page';
 import './statement-page';
+import type {TotalsPage} from './totals-page';
+import './totals-page';
 import {load, save} from './store';
 import {type Add, LocalizedElement, type Saved} from './ui';
 
@@ -56,6 +58,7 @@ export class AppRoot extends LocalizedElement {
     @state() private writing: Writing | null = null;
     /** The debt being forgiven, of the person whose page is open. */
     @state() private forgiving: Balance | null = null;
+    @state() private counting = false;
     /** The statement of that person is open. */
     @state() private stating = false;
     @state() private saved: Saved = null;
@@ -72,6 +75,7 @@ export class AppRoot extends LocalizedElement {
     @query('mk-person-form') private form!: PersonForm | null;
     @query('mk-entry') private entry!: EntryPage | null;
     @query('mk-forgive') private forgive!: ForgivePage | null;
+    @query('mk-totals') private totals!: TotalsPage | null;
     @query('mk-statement') private statement!: StatementPage | null;
 
     connectedCallback(): void {
@@ -98,6 +102,10 @@ export class AppRoot extends LocalizedElement {
             }
             if (this.forgive) {
                 this.forgive.back();
+                return true;
+            }
+            if (this.totals) {
+                this.totals.back();
                 return true;
             }
             if (this.statement) {
@@ -267,12 +275,25 @@ export class AppRoot extends LocalizedElement {
                     void this.scrollBack();
                 }}
             ></mk-person-page>`;
+        if (this.counting)
+            return html`<mk-totals
+                .record=${record}
+                @mk-close=${() => {
+                    this.counting = false;
+                    void this.scrollBack();
+                }}
+            ></mk-totals>`;
         return html`<mk-home
             .record=${record}
             .saved=${saved}
             .unfolded=${this.unfolded}
             @mk-fold=${() => {
                 this.unfolded = !this.unfolded;
+            }}
+            @mk-totals=${() => {
+                this.remember();
+                this.saved = null;
+                this.counting = true;
             }}
             @mk-open=${(e: CustomEvent<Person>) => {
                 this.remember();

@@ -31,6 +31,16 @@ export class HomePage extends LocalizedElement {
     static styles = [
         screenStyles,
         css`
+            .totals {
+                min-height: 44px;
+                padding: 0 14px;
+                border: 1px solid var(--line);
+                border-radius: var(--round-l);
+                background: var(--card);
+                color: var(--accent);
+                font-size: var(--size-s);
+                font-weight: 700;
+            }
             .group {
                 display: flex;
                 align-items: center;
@@ -191,7 +201,21 @@ export class HomePage extends LocalizedElement {
     render() {
         const empty = this.record.entries.length === 0;
         return html`
-            <header><h1>${t('app.name')}</h1></header>
+            <header>
+                <h1>${t('app.name')}</h1>
+                ${
+                    this.record.ledger.balances.length
+                        ? html`<button
+                              class="totals"
+                              id="open-totals"
+                              data-testid="open-totals"
+                              @click=${() => this.tell('mk-totals')}
+                          >
+                              ${t('totals.title')}
+                          </button>`
+                        : nothing
+                }
+            </header>
             <div class="body">
                 ${
                     empty

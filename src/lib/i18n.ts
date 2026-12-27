@@ -94,6 +94,11 @@ const EN_MESSAGES = {
     'about.phone': 'Phone number',
     'about.call': 'Call',
     'about.same': 'Someone already has this name. A short description helps to tell them apart.',
+    'totals.title': 'Totals',
+    'totals.expected': 'I am owed, expected back',
+    'totals.doubtful': 'I am owed, doubtful',
+    'totals.hint':
+        'Numbers only. The app adds no currencies together and works out no zakat. For what counts, ask a scholar.',
     'full.owes_you': '{{name}} pays you {{amount}}',
     'full.you_owe': 'You pay {{name}} {{amount}}',
     'full.you_keep': 'You return {{amount}} to {{name}}',
@@ -265,6 +270,11 @@ const AR_MESSAGES: Messages = {
     'about.phone': 'رقم الهاتف',
     'about.call': 'اتصال',
     'about.same': 'يوجد شخص بهذا الاسم. الوصف القصير يساعد على التمييز بينهما.',
+    'totals.title': 'الإجمالي',
+    'totals.expected': 'ما لي عند الآخرين، يُنتظر سداده',
+    'totals.doubtful': 'ما لي عند الآخرين، قد لا يُسدَّد',
+    'totals.hint':
+        'أرقام فقط. التطبيق لا يجمع العملات ولا يحسب الزكاة. لمعرفة ما تجب فيه الزكاة، يُرجى سؤال أهل العلم.',
     'full.owes_you': 'سداد من {{name}}: {{amount}}',
     'full.you_owe': 'سداد إلى {{name}}: {{amount}}',
     'full.you_keep': 'ردّ أمانة إلى {{name}}: {{amount}}',

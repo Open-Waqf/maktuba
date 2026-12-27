@@ -4,8 +4,8 @@ A private record of what you owe, what others owe you, and what you keep for oth
 No account, no server, no internet permission.
 
 **State: being built.** You can write an entry, open a person, correct or cancel an entry,
-forgive a debt, take a repayment in another currency, note what was agreed, and send one person their
-statement as text. For now entries are **not encrypted
+forgive a debt, take a repayment in another currency, note what was agreed, send one person their
+statement as text, and read the totals. For now entries are **not encrypted
 yet**, so only the test app (Maktuba Dev) saves them. Any other build refuses to save. Use invented data only.
 
 ## Development

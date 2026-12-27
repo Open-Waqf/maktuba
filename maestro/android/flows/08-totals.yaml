@@ -1,0 +1,17 @@
+# The totals open and close. What is left after the flows before (250) reads the same in every language.
+# Starts from the person left by 07-statement.yaml.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "open-totals"
+    timeout: 20000
+- tapOn:
+    id: "open-totals"
+- assertVisible:
+    id: "totals-back"
+- assertVisible: "(?s).*250.*"
+- back
+- assertVisible:
+    id: "open-totals"

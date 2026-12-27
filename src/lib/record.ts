@@ -1,7 +1,15 @@
 // record.ts: everything the owner wrote, as a list of changes that only grows.
 import {latinDigits} from './money/amount';
 import type {Cancellation, Entry, Movement, Way} from './money/entry';
-import {type Balance, type Cancelled, type Ledger, type Line, ledger} from './money/ledger';
+import {
+    type Balance,
+    type Cancelled,
+    type Ledger,
+    type Line,
+    ledger,
+    type Totals,
+    totals,
+} from './money/ledger';
 import {fold} from './search';
 
 /** A person as last written: every change carries all of it, and replaces the one before. */
@@ -140,6 +148,12 @@ export function debtsPaidBy(record: RecordView, person: string, way: Way, old?: 
     if (paid && !found.some((b) => b.currency === paid.currency))
         found.push({person, kind: 'debt', currency: paid.currency, decimals: paid.decimals, minor: 0});
     return found;
+}
+
+/** Every open balance, one sum per currency in each group. "Doubtful" is apart. */
+export function totalsOf(record: RecordView): Totals {
+    const doubtful = [...record.people.values()].filter((p) => p.doubtful).map((p) => p.id);
+    return totals(record.ledger.balances, new Set(doubtful));
 }
 
 /** Currencies already used, the most recent first. */

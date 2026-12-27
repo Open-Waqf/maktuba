@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {parseAmount} from '../../src/lib/money/amount';
+import {type Money, parseAmount} from '../../src/lib/money/amount';
 import type {Movement} from '../../src/lib/money/entry';
 import {
     type Change,
@@ -13,6 +13,7 @@ import {
     rowsOf,
     settleDoubts,
     settledOf,
+    totalsOf,
     view,
 } from '../../src/lib/record';
 
@@ -188,5 +189,38 @@ describe('debts that a payment can pay back', () => {
         const gone: Change[] = [...all, {type: 'cancellation', id: 'c', cancels: loan.id}];
         expect(list(gone, 'received', paid)).toEqual(['0 EUR']);
         expect(list(gone, 'gave', paid)).toEqual(['-900 USD']);
+    });
+});
+
+describe('totals', () => {
+    it('one sum per currency, amanahs and doubtful people apart', () => {
+        const amanah = {kind: 'amanah'} as const;
+        const doubted: Change = {type: 'person', id: 'd', name: 'd', doubtful: true};
+        const found = totalsOf(
+            view([
+                person('k'),
+                person('s'),
+                doubted,
+                move('k', 'gave', '300', 'EUR'),
+                move('s', 'gave', '0.50', 'EUR'),
+                move('s', 'received', '9', 'USD'),
+                move('d', 'gave', '3000', 'MAD'),
+                // What I owe someone doubtful is owed all the same.
+                move('d', 'received', '1', 'USD'),
+                move('k', 'received', '400', 'USD', amanah),
+                move('s', 'gave', '7', 'USD', amanah),
+            ]),
+        );
+        const plain = Object.entries<readonly Money[]>({...found}).map(([k, all]) => [
+            k,
+            all.map((m) => `${m.minor} ${m.currency}`).join(),
+        ]);
+        expect(Object.fromEntries(plain)).toEqual({
+            iOwe: '1000 USD',
+            iKeep: '40000 USD',
+            owedToMe: '30050 EUR',
+            doubtful: '300000 MAD',
+            keptForMe: '700 USD',
+        });
     });
 });
