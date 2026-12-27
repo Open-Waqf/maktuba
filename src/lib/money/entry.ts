@@ -1,0 +1,38 @@
+// entry.ts: what the record is made of. One entry per movement of money, never changed after.
+import type {Money} from './amount';
+
+/** Which way the money went. */
+export type Way = 'gave' | 'received';
+/** A debt, or money that stays its owner's (amanah). The two are never added together. */
+export type Kind = 'debt' | 'amanah';
+
+export interface Movement {
+    readonly type: 'movement';
+    readonly id: string;
+    /** The person's id, not the name. */
+    readonly person: string;
+    /** The day it happened, YYYY-MM-DD, as on the owner's calendar. */
+    readonly date: string;
+    readonly way: Way;
+    readonly kind: Kind;
+    readonly amount: Money;
+    /** Paid back in another currency: the part of the debt it settles, as both agreed. */
+    readonly settles?: Money;
+    readonly means?: 'cash' | 'transfer';
+    readonly note?: string;
+    /** A correction: the id of the entry this one replaces. The old one stays, struck through. */
+    readonly replaces?: string;
+}
+
+/** A debt let go, whole or in part. Final: it cannot be corrected. */
+export interface Forgiveness {
+    readonly type: 'forgiveness';
+    readonly id: string;
+    readonly person: string;
+    readonly date: string;
+    /** Me: I let go of what they owe. Them: they let go of what I owe. */
+    readonly by: 'me' | 'them';
+    readonly amount: Money;
+}
+
+export type Entry = Movement | Forgiveness;

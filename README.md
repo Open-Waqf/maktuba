@@ -47,7 +47,8 @@ real entries in it.
 
 ## Where things are
 
-- `src/lib/`: logic without a screen. `src/app/`: the screens, and `native.ts` for everything Android.
+- `src/lib/money/`: amounts, balances and the rules for corrections and forgiving. No screen, nothing saved.
+- `src/lib/`: other logic without a screen. `src/app/`: the screens, and `native.ts` for everything Android.
 - `android/app/src/main/java/org/openwaqf/maktuba/`: the small Android side.
 - `android/app/src/main/res/xml/`: what Android's own backup may carry. Only the encrypted record.
 - [docs/TESTING.md](docs/TESTING.md), [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md),
