@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer. Only the encrypted record file goes to the cloud backup or to a new phone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="record/"/>
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="record/"/>
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Maktuba</string>
+    <string name="title_activity_main">Maktuba</string>
+    <string name="package_name">org.openwaqf.maktuba</string>
+    <string name="custom_url_scheme">org.openwaqf.maktuba</string>
+</resources>
