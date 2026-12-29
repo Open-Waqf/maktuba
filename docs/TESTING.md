@@ -43,3 +43,25 @@ machines are noisy. When a change touches startup, compare the number before and
 - Printing: Android reports a saved PDF as "completed" as soon as the file is written, and "cancelled" when the print
   screen is left. Only "completed" resets the count of changes since the last export.
 - Not tested: a paper printer. It may finish after the app is closed, and then the count is not reset.
+
+## The record file
+
+- `tests/unit/record-file.test.ts`: the format. A file cut at any byte, a changed byte, a moved block, another key, a
+  newer format. It also opens `tests/fixtures/record-1.mkt`, the first file of format 1, which must open forever.
+  `MK_MAKE_SAMPLE=1 npx vitest run tests/unit/record-file.test.ts` makes it again: only until the format is reviewed.
+- `tests/e2e/record-file.spec.ts`: the app is "killed" at five moments of a save (the fake Android bridge stops
+  answering), for the first save and a later one. The record must open after each, and the next save must work. Also:
+  a record that does not open is never written over, and nothing readable is left in storage.
+- `android/app/src/test/.../SafeFileTest.java`: the swap of the new file, with a half-written file left behind.
+
+## Seen on the phone (29 December 2026, Moto G75 5G, Android 16): the record file
+
+- The app's process was killed around a save 54 times. The record was whole every time. A save takes about 30 ms
+  from the tap to the disk, so most kills came after it. One came during the write: a half-written `.new` file was
+  left, the record had its old content, whole, and the next save worked and left no leftover.
+- The phone froze and restarted by itself during these tests, for a reason not found. The entry saved just before was
+  whole after the restart.
+- No file of the app holds a readable name (searched in the app's whole data folder).
+- Speed, three runs each. 20 entries: 0.45 s from the page to the first screen, 30 ms for a save. 5,000 entries
+  (1.3 MB): 1.2 s and 210 ms.
+- Not tested: a full disk on a real phone (only with the fake bridge), and a power cut during a write.

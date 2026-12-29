@@ -181,6 +181,13 @@ const EN_MESSAGES = {
     'page.witness1': 'First witness',
     'page.witness2': 'Second witness',
     'page.end': 'A personal record. Not a will. It gives no religious ruling.',
+    'record.unreadable': 'The record on this phone could not be read. Nothing was changed or deleted.',
+    'record.newer': 'This record was written by a newer version of Maktuba. Update the app to open it.',
+    'record.unread_one': '1 change could not be read. The rest is shown. Nothing was deleted.',
+    'record.unread_two': '2 changes could not be read. The rest is shown. Nothing was deleted.',
+    'record.unread_few': '{{count}} changes could not be read. The rest is shown. Nothing was deleted.',
+    'record.unread_many': '{{count}} changes could not be read. The rest is shown. Nothing was deleted.',
+    'record.unread_other': '{{count}} changes could not be read. The rest is shown. Nothing was deleted.',
     'word.lent': 'Lent',
     'word.borrowed': 'Borrowed',
     'word.repayment': 'Repayment',
@@ -381,6 +388,13 @@ const AR_MESSAGES: Messages = {
     'page.witness1': 'الشاهد الأول',
     'page.witness2': 'الشاهد الثاني',
     'page.end': 'سجلّ شخصي. ليس وصية ولا يقدّم حكمًا شرعيًا.',
+    'record.unreadable': 'تعذّرت قراءة السجلّ على هذا الهاتف. لم يُغيَّر شيء ولم يُحذف شيء.',
+    'record.newer': 'هذا السجلّ مكتوب بإصدار أحدث من «مكتوبة». يلزم تحديث التطبيق لفتحه.',
+    'record.unread_one': 'تعذّرت قراءة تغيير واحد. الباقي معروض، ولم يُحذف شيء.',
+    'record.unread_two': 'تعذّرت قراءة تغييرين. الباقي معروض، ولم يُحذف شيء.',
+    'record.unread_few': 'تعذّرت قراءة {{count}} تغييرات. الباقي معروض، ولم يُحذف شيء.',
+    'record.unread_many': 'تعذّرت قراءة {{count}} تغييرًا. الباقي معروض، ولم يُحذف شيء.',
+    'record.unread_other': 'تعذّرت قراءة {{count}} تغيير. الباقي معروض، ولم يُحذف شيء.',
     'word.lent': 'إقراض',
     'word.borrowed': 'اقتراض',
     'word.repayment': 'سداد منّي',
@@ -413,6 +427,12 @@ export const t = (key: MessageKey, vars: Vars = {}): string => tIn(current, key,
 /** The same in a chosen language, for a text that someone else will read. */
 export function tIn(locale: Locale, key: MessageKey, vars: Vars = {}): string {
     return MESSAGES[locale][key].replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars[name] ?? ''));
+}
+
+/** Which form of a counted word the language wants: Arabic has five. "zero" is said like the rest. */
+export function pluralOf(count: number): 'one' | 'two' | 'few' | 'many' | 'other' {
+    const form = new Intl.PluralRules(current).select(count);
+    return form === 'zero' ? 'other' : form;
 }
 
 export const getLocale = (): Locale => current;

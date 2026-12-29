@@ -16,10 +16,24 @@ export type NativeCall = {plugin: string; method: string; options: Record<string
 const METHODS: Record<string, string[]> = {
     App: ['addListener', 'removeListener', 'minimizeApp'],
     SystemBars: ['setStyle'],
-    Maktuba: ['setTheme', 'about', 'dial', 'share', 'copy', 'print'],
+    Maktuba: [
+        'setTheme',
+        'about',
+        'dial',
+        'share',
+        'copy',
+        'print',
+        'recordOpen',
+        'recordWrite',
+        'localWrite',
+    ],
 };
 
-export type FakePhone = {testBuild?: boolean; currency?: string; print?: 'stopped' | 'fails' | 'waits'};
+export type FakePhone = {
+    testBuild?: boolean;
+    currency?: string;
+    print?: 'stopped' | 'fails' | 'waits' | 'late';
+};
 
 export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
     await page.addInitScript(
@@ -40,9 +54,41 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                 })),
                 async nativePromise(plugin: string, method: string, options: Record<string, unknown>) {
                     calls.push({plugin, method, options});
+                    // The disk of the fake phone is the page's own storage, so it survives a reload. A
+                    // test sets "fake.kill" to stop the app at one moment of a save: the call then
+                    // never answers, as when Android kills the app.
+                    const kill = localStorage.getItem('fake.kill');
+                    const dead = () => new Promise(() => {});
+                    if (method === 'recordOpen') {
+                        const record = JSON.parse(localStorage.getItem('maktuba.record') ?? 'null');
+                        return {
+                            local: localStorage.getItem('maktuba.local'),
+                            files: record ? [record.name] : [],
+                            data: record?.data ?? null,
+                        };
+                    }
+                    if (method === 'localWrite') {
+                        if (kill === 'before the key') await dead();
+                        localStorage.setItem('maktuba.local', String(options.text));
+                        if (kill === 'after the key') await dead();
+                        return {};
+                    }
+                    if (method === 'recordWrite') {
+                        if (kill === 'before the record') await dead();
+                        if (localStorage.getItem('fake.slow')) await new Promise((r) => setTimeout(r, 300));
+                        if (kill === 'while writing')
+                            localStorage.setItem('maktuba.record.new', String(options.data).slice(0, 40));
+                        if (kill === 'while writing') await dead();
+                        localStorage.setItem('maktuba.record', JSON.stringify(options));
+                        if (kill === 'after the record') await dead();
+                        return {};
+                    }
                     if (method === 'about') return {testBuild: true, currency: 'MAD', ...phone};
                     if (method === 'print') {
                         if (phone.print === 'fails') throw new Error('The print screen did not open');
+                        // A printer that finishes when the test says so.
+                        while (phone.print === 'late' && !localStorage.getItem('fake.printed'))
+                            await new Promise((r) => setTimeout(r, 20));
                         if (phone.print === 'waits') await new Promise(() => {});
                         return {done: phone.print !== 'stopped'};
                     }

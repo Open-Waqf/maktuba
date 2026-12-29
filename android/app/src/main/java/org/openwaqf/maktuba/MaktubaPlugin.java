@@ -15,11 +15,17 @@ import android.print.PrintJobInfo;
 import android.print.PrintManager;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.util.Base64;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Currency;
 import java.util.Locale;
 
@@ -149,6 +155,76 @@ public class MaktubaPlugin extends Plugin {
             state == PrintJobInfo.STATE_CANCELED ||
             state == PrintJobInfo.STATE_FAILED
         );
+    }
+
+    /** The only folder Android's backup takes (res/xml): the encrypted record, nothing else. */
+    private File records() {
+        return new File(getContext().getFilesDir(), "record");
+    }
+
+    /** What only this phone knows. Outside the folder above, so it never leaves the phone. */
+    private File local() {
+        return new File(getContext().getFilesDir(), "local.json");
+    }
+
+    /** A record's file name, and nothing that could point outside the folder. */
+    static boolean isRecordName(String name) {
+        return name != null && name.matches("[0-9a-f-]{36}\\.mkt");
+    }
+
+    /**
+     * What is on the disk: this phone's own file, the names of the records, and the content of the
+     * record named, or of the only one there is.
+     */
+    @PluginMethod
+    public synchronized void recordOpen(PluginCall call) {
+        try {
+            String[] names = records().list((dir, n) -> isRecordName(n));
+            if (names == null) names = new String[0];
+            Arrays.sort(names);
+            String wanted = call.getString("name", names.length == 1 ? names[0] : null);
+            byte[] local = SafeFile.read(local());
+            byte[] data = isRecordName(wanted) ? SafeFile.read(new File(records(), wanted)) : null;
+            JSObject answer = new JSObject();
+            answer.put("local", local == null ? JSObject.NULL : new String(local, StandardCharsets.UTF_8));
+            answer.put("files", new JSArray(Arrays.asList(names)));
+            answer.put("data", data == null ? JSObject.NULL : Base64.encodeToString(data, Base64.NO_WRAP));
+            call.resolve(answer);
+        } catch (IOException | RuntimeException e) {
+            call.reject("The record could not be read");
+        }
+    }
+
+    /** Puts a new record file in place of the old one. Answers only when it is on the disk. */
+    @PluginMethod
+    public synchronized void recordWrite(PluginCall call) {
+        String name = call.getString("name");
+        String data = call.getString("data");
+        if (!isRecordName(name) || data == null) {
+            call.reject("Not a record");
+            return;
+        }
+        try {
+            SafeFile.write(new File(records(), name), Base64.decode(data, Base64.NO_WRAP));
+            call.resolve();
+        } catch (IOException | RuntimeException e) { // No room left, for example. The old file is untouched.
+            call.reject("The record was not written");
+        }
+    }
+
+    @PluginMethod
+    public synchronized void localWrite(PluginCall call) {
+        String text = call.getString("text");
+        if (text == null) {
+            call.reject("Nothing to write");
+            return;
+        }
+        try {
+            SafeFile.write(local(), text.getBytes(StandardCharsets.UTF_8));
+            call.resolve();
+        } catch (IOException | RuntimeException e) {
+            call.reject("Not written");
+        }
     }
 
     @PluginMethod

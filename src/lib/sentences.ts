@@ -1,6 +1,6 @@
 // sentences.ts: a balance said in words. No plus or minus sign, no word that changes with the
 // person being a man or a woman, and no full stop after an amount (it reads like a decimal).
-import {getLocale, t} from './i18n';
+import {getLocale, type MessageKey, pluralOf, t} from './i18n';
 import {formatMoney, type Money} from './money/amount';
 import type {Entry, Kind} from './money/entry';
 import {type Balance, type Cancelled, ledger} from './money/ledger';
@@ -58,3 +58,14 @@ export function balanceShort(b: Side): string {
     if (b.kind === 'debt') return b.minor > 0 ? t('short.owes_you', vars) : t('short.you_owe', vars);
     return b.minor > 0 ? t('short.keeps_for_you', vars) : t('short.you_keep', vars);
 }
+
+const UNREAD: Record<ReturnType<typeof pluralOf>, MessageKey> = {
+    one: 'record.unread_one',
+    two: 'record.unread_two',
+    few: 'record.unread_few',
+    many: 'record.unread_many',
+    other: 'record.unread_other',
+};
+
+/** "2 changes could not be read. The rest is shown. Nothing was deleted." */
+export const unreadSentence = (count: number): string => t(UNREAD[pluralOf(count)], {count});

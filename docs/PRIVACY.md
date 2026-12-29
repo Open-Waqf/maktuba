@@ -2,8 +2,12 @@
 
 Maktuba is being built. This page describes what the current version does, and grows with it.
 
-- **What is kept.** Your language and theme, on your phone. The test app (Maktuba Dev) also keeps the entries you
-  write, **not encrypted yet**: use invented data only. Any other build refuses to save entries.
+- **What is kept.** Your language and theme, on your phone. Your entries are in one encrypted file, in the app's own
+  folder. Without the key, the file shows its format, two ids made at random, two dates, and the number and size of the
+  changes. Never a name or an amount.
+- **The key is not protected yet.** It sits in a private file next to the record, so someone holding the unlocked
+  phone with developer tools could read it. Until the key is locked behind the fingerprint, only the test app (Maktuba
+  Dev) saves: use invented data only. Any other build refuses to save entries.
 - **Phone numbers** are typed by you. The app does not read your contacts, and never calls: the phone button opens
   your phone's own dialler with the number, and you decide.
 - **A statement** is sent only by you: the app shows the text, then opens your phone's own share menu, where you choose
@@ -17,4 +21,5 @@ Maktuba is being built. This page describes what the current version does, and g
 - **No internet.** The app does not have the internet permission, so it cannot send anything by itself.
 - **No tracking.** No analytics, crash reporting or advertising library is inside. `npm run check:android` reads
   the built app to prove it.
-- **Android's own backup** is allowed to carry one folder, the one made for the encrypted record. It is empty today.
+- **Android's own backup** is allowed to carry one folder, the one with the encrypted record. The key is outside it and never
+  goes with it.

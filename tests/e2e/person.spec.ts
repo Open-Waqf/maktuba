@@ -1,6 +1,18 @@
 import type {Page} from '@playwright/test';
+import type {Movement} from '../../src/lib/money/entry';
 import {fakeAndroid, nativeCalls, pressBack} from './support/native-fake';
-import {bare, expect, expectAccessible, openApp, read, setTheme, test, write} from './support/test';
+import {
+    bare,
+    expect,
+    expectAccessible,
+    openApp,
+    putRecord,
+    read,
+    setTheme,
+    stored,
+    test,
+    write,
+} from './support/test';
 
 const openPerson = (page: Page, name: string) =>
     page.getByTestId('open').filter({hasText: name}).first().click();
@@ -259,13 +271,10 @@ test('a cancellation that cannot be saved says so and changes nothing', async ({
 test('a long history comes back to the same place after a correction', async ({page}) => {
     await openApp(page);
     await write(page, 'Karim', {amount: '5'});
-    await page.evaluate(() => {
-        const key = 'maktuba.temporary';
-        const all = JSON.parse(localStorage.getItem(key) ?? '[]');
-        const one = all.at(-1);
-        for (let i = 0; i < 60; i++) all.push({...one, id: `x${i}`});
-        localStorage.setItem(key, JSON.stringify(all));
-    });
+    const all = [...(await stored(page))];
+    const one = all.at(-1) as Movement;
+    for (let i = 0; i < 60; i++) all.push({...one, id: `x${i}`});
+    await putRecord(page, all);
     await page.reload();
     await openPerson(page, 'Karim');
     const line = page.getByTestId('line').nth(40);

@@ -21,7 +21,7 @@ import type {StatementPage} from './statement-page';
 import './statement-page';
 import type {TotalsPage} from './totals-page';
 import './totals-page';
-import {load, save} from './store';
+import {type Health, health, load, save} from './record-store';
 import {type Add, LocalizedElement, type Saved} from './ui';
 
 /** Long enough to read the line and reach "Correct". */
@@ -56,6 +56,8 @@ export class AppRoot extends LocalizedElement {
 
     @state() private record = view([]);
     @state() private ready = false;
+    /** What is wrong with the record file, if anything. */
+    @state() private health: Health = {problem: null, unread: 0};
     /** The id of the person whose page is open. */
     @state() private opened: string | null = null;
     /** What is being changed about that person. */
@@ -97,6 +99,7 @@ export class AppRoot extends LocalizedElement {
         const {currency} = await about();
         if (currency && decimalsOf(currency) !== null) this.phoneCurrency = currency;
         this.record = view(await load());
+        this.health = await health();
         this.ready = true;
         await this.updateComplete;
         // The startup test reads this mark (tests/e2e/startup.spec.ts).
@@ -140,7 +143,7 @@ export class AppRoot extends LocalizedElement {
 
     /** Writes everything or nothing. */
     private async writeDown(added: readonly Change[]): Promise<void> {
-        this.record = view(await save(settleDoubts(await load(), added)));
+        this.record = view(await save((written) => settleDoubts(written, added)));
     }
 
     /** The same for a screen that shows `failed`. False when it could not. One at a time. */
@@ -344,6 +347,7 @@ export class AppRoot extends LocalizedElement {
             ></mk-totals>`;
         return html`<mk-home
             .record=${record}
+            .health=${this.health}
             .saved=${saved}
             .unfolded=${this.unfolded}
             @mk-fold=${() => {

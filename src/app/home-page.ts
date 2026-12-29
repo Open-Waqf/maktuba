@@ -14,7 +14,8 @@ import {
     rowsOf,
     settledOf,
 } from '../lib/record';
-import {isolate, moneyText} from '../lib/sentences';
+import {isolate, moneyText, unreadSentence} from '../lib/sentences';
+import type {Health} from './record-store';
 import {
     type Add,
     downIcon,
@@ -111,6 +112,14 @@ export class HomePage extends LocalizedElement {
                 font-size: var(--size-s);
                 text-align: start;
             }
+            .unread {
+                margin: 0 0 10px;
+            }
+            .stopped {
+                display: grid;
+                align-content: center;
+                min-height: 100%;
+            }
             .fold {
                 display: flex;
                 align-items: center;
@@ -132,6 +141,7 @@ export class HomePage extends LocalizedElement {
     ];
 
     @property({attribute: false}) record!: RecordView;
+    @property({attribute: false}) health: Health = {problem: null, unread: 0};
     @property({attribute: false}) saved: Saved = null;
     /** The list of settled people is unfolded. Kept above, so it survives a visit to a person. */
     @property({type: Boolean}) unfolded = false;
@@ -237,8 +247,24 @@ export class HomePage extends LocalizedElement {
         </section>`;
     }
 
+    /** The record cannot be shown: say why, and offer nothing that would write. */
+    private stopped(problem: 'unreadable' | 'newer') {
+        return html`
+            <header><h1>${t('app.name')}</h1></header>
+            <div class="body">
+                <div class="stopped">
+                    <p class="problem" role="alert" id="record-problem" data-testid="record-problem">
+                        ${t(problem === 'newer' ? 'record.newer' : 'record.unreadable')}
+                    </p>
+                </div>
+            </div>
+        `;
+    }
+
     render() {
-        const empty = this.record.entries.length === 0;
+        const {problem, unread} = this.health;
+        if (problem) return this.stopped(problem);
+        const empty = this.record.entries.length === 0 && !unread;
         return html`
             <header>
                 <h1>${t('app.name')}</h1>
@@ -264,7 +290,14 @@ export class HomePage extends LocalizedElement {
                                   <p>${t('home.empty_hint')}</p>
                               </div>
                           </div>`
-                        : html`${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
+                        : html`${
+                              unread
+                                  ? html`<p class="problem unread" role="alert" id="record-unread" data-testid="record-unread">
+                                        ${unreadSentence(unread)}
+                                    </p>`
+                                  : nothing
+                          }
+                          ${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
                 }
             </div>
             ${savedLine(this.saved, (entry) => this.tell('mk-correct', entry))}

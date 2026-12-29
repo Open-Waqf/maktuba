@@ -5,8 +5,9 @@ No account, no server, no internet permission.
 
 **State: being built.** You can write an entry, open a person, correct or cancel an entry,
 forgive a debt, take a repayment in another currency, note what was agreed, send one person their
-statement as text, read the totals, and export the page to sign as PDF. For now entries are **not encrypted
-yet**, so only the test app (Maktuba Dev) saves them. Any other build refuses to save. Use invented data only.
+statement as text, read the totals, and export the page to sign as PDF. Entries are kept in one
+**encrypted file**, but its key is **not locked behind the fingerprint yet**, so only the test app (Maktuba Dev) saves
+them. Any other build refuses to save. Use invented data only.
 
 ## Development
 
@@ -56,8 +57,9 @@ real entries in it.
 - `src/lib/`: other logic without a screen. `sentences.ts` says a balance in words, `statement.ts` writes the text
   sent to one person, `page.ts` the page to print and sign.
 - `src/app/`: the screens, and `native.ts` for everything Android.
-- `src/app/store.ts`: temporary. It keeps the changes unencrypted, and goes away with the encrypted record file.
-- `android/app/src/main/java/org/openwaqf/maktuba/`: the small Android side.
+- `src/lib/record-file.ts`: the encrypted record file ([docs/RECORD-FILE.md](docs/RECORD-FILE.md)).
+- `src/app/record-store.ts`: reads and writes that file. "Saved" is said only when the new file is on the disk.
+- `android/app/src/main/java/org/openwaqf/maktuba/`: the small Android side. `SafeFile.java` swaps a new file in.
 - `android/app/src/main/res/xml/`: what Android's own backup may carry. Only the encrypted record.
 - [docs/TESTING.md](docs/TESTING.md), [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md),
   [docs/PRIVACY.md](docs/PRIVACY.md), [docs/PHONE-TESTS.md](docs/PHONE-TESTS.md).

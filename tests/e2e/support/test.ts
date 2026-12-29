@@ -7,6 +7,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test as base, expect, type Page} from '@playwright/test';
 
+import type {Change} from '../../../src/lib/record';
+import {decode, encode, fromBase64, keyFor, makeSecret, seal, toBase64} from '../../../src/lib/record-file';
+
 export type {Locator, Page} from '@playwright/test';
 export {expect};
 
@@ -84,6 +87,40 @@ export const bare = (text: string | null) =>
 
 /** Everything written on an element, as a person reads it. */
 export const read = async (page: Page, id: string) => bare(await page.getByTestId(id).innerText());
+
+const SAMPLE_PHONE = '22222222-2222-4222-8222-222222222222';
+
+/** Everything in the record file of the page, opened with its key. */
+export async function stored(page: Page): Promise<readonly Change[]> {
+    const {local, record} = await page.evaluate(() => ({
+        local: localStorage.getItem('maktuba.local'),
+        record: localStorage.getItem('maktuba.record'),
+    }));
+    if (!local || !record) return [];
+    const found = await decode(fromBase64(JSON.parse(record).data), fromBase64(JSON.parse(local).secret));
+    if (typeof found === 'string' || !found.whole || found.unread)
+        throw new Error('The record file is damaged');
+    return found.changes;
+}
+
+/** Puts a record file with these changes in the page, as if written before. Then reload. */
+export async function putRecord(page: Page, changes: readonly Change[]) {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const secret = makeSecret();
+    const key = await keyFor(secret, id);
+    const at = new Date().toISOString();
+    const blocks = await seal(key, id, 0, changes, at);
+    const file = await encode({record: id, phone: SAMPLE_PHONE, created: at, written: at}, blocks, key);
+    const local = JSON.stringify({phone: SAMPLE_PHONE, record: id, secret: toBase64(secret)});
+    const record = JSON.stringify({name: `${id}.mkt`, data: toBase64(file)});
+    await page.evaluate(
+        ([l, r]) => {
+            localStorage.setItem('maktuba.local', l as string);
+            localStorage.setItem('maktuba.record', r as string);
+        },
+        [local, record],
+    );
+}
 
 type Typed = {
     way?: 'gave' | 'received';

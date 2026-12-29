@@ -1,6 +1,6 @@
 // page.ts: the page to print and sign, as texts. The screen draws it, and prints what it drew.
 import {dayFull, dayText} from './day';
-import {getLocale, type MessageKey, t} from './i18n';
+import {getLocale, type MessageKey, pluralOf, t} from './i18n';
 import {type Balance, isOpening} from './money/ledger';
 import {GROUPS, type Group, type Person, type RecordView, rowsOf} from './record';
 import {isolate, moneyText} from './sentences';
@@ -70,8 +70,7 @@ function openNotes(record: RecordView, b: Balance): string[] {
     return notes;
 }
 
-const CHANGES: Record<Intl.LDMLPluralRule, MessageKey> = {
-    zero: 'export.other',
+const CHANGES: Record<ReturnType<typeof pluralOf>, MessageKey> = {
     one: 'export.one',
     two: 'export.two',
     few: 'export.few',
@@ -84,7 +83,7 @@ export function exportLine({exported, ledger}: RecordView, now?: string): string
     if (!exported) return ledger.balances.length ? t('export.none') : null;
     const {date, since: count} = exported;
     if (!count) return null;
-    const changes = t(CHANGES[new Intl.PluralRules(getLocale()).select(count)], {count});
+    const changes = t(CHANGES[pluralOf(count)], {count});
     return t('export.last', {day: dayText(date, getLocale(), now), changes});
 }
 

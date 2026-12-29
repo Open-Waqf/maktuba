@@ -3,6 +3,13 @@ import {App} from '@capacitor/app';
 import {Capacitor, registerPlugin, SystemBars, SystemBarsStyle} from '@capacitor/core';
 import type {Theme} from '../lib/theme';
 
+/** What is on the disk: this phone's own file, the names of the records, and one record in base64. */
+export interface Found {
+    readonly local: string | null;
+    readonly files: readonly string[];
+    readonly data: string | null;
+}
+
 /** The Android side: MaktubaPlugin.java. */
 interface MaktubaPlugin {
     setTheme(options: {theme: Theme}): Promise<void>;
@@ -10,6 +17,9 @@ interface MaktubaPlugin {
     share(options: {text: string}): Promise<void>;
     copy(options: {text: string}): Promise<void>;
     print(options: {html: string; name: string}): Promise<{done: boolean}>;
+    recordOpen(options: {name?: string}): Promise<Found>;
+    recordWrite(options: {name: string; data: string}): Promise<void>;
+    localWrite(options: {text: string}): Promise<void>;
     about(): Promise<{testBuild: boolean; currency: string}>;
 }
 const Maktuba = registerPlugin<MaktubaPlugin>('Maktuba');
@@ -91,6 +101,37 @@ export async function printPage(html: string, name: string): Promise<'done' | 's
         () => 'failed',
     );
 }
+
+const BROWSER = {local: 'maktuba.local', record: 'maktuba.record'};
+
+/**
+ * Where the record file is. On Android, the app's own folder: a new file is written whole, forced to
+ * the disk, then put in place of the old one. In a browser (tests, `npm run dev`), the same encrypted
+ * file sits in localStorage.
+ */
+export const disk = {
+    /** Gives the data of the only record there is, or of the one named. */
+    async open(name?: string): Promise<Found> {
+        if (isNative()) return Maktuba.recordOpen(name ? {name} : {});
+        const record = JSON.parse(localStorage.getItem(BROWSER.record) ?? 'null') as {
+            name: string;
+            data: string;
+        } | null;
+        return {
+            local: localStorage.getItem(BROWSER.local),
+            files: record ? [record.name] : [],
+            data: record?.data ?? null,
+        };
+    },
+    async writeRecord(name: string, data: string): Promise<void> {
+        if (isNative()) await Maktuba.recordWrite({name, data});
+        else localStorage.setItem(BROWSER.record, JSON.stringify({name, data}));
+    },
+    async writeLocal(text: string): Promise<void> {
+        if (isNative()) await Maktuba.localWrite({text});
+        else localStorage.setItem(BROWSER.local, text);
+    },
+};
 
 type About = {testBuild: boolean; currency: string | null};
 let asked: Promise<About> | null = null;

@@ -11,6 +11,7 @@ import {
     groupSentence,
     nothingSentence,
     sentenceAfter,
+    unreadSentence,
 } from '../../src/lib/sentences';
 
 beforeEach(() => {
@@ -137,5 +138,20 @@ describe('sentenceAfter', () => {
         applyLocale('en');
         expect(said([])).toBe('No debt between you in EUR');
         expect(said(['f'])).toBe('You owe Samir 200\u00a0EUR');
+    });
+});
+
+describe('changes that could not be read', () => {
+    it('counts in English and in the five Arabic forms', () => {
+        applyLocale('en');
+        expect(unreadSentence(1)).toBe('1 change could not be read. The rest is shown. Nothing was deleted.');
+        expect(unreadSentence(3)).toMatch(/^3 changes could/);
+        applyLocale('ar');
+        expect(unreadSentence(1)).toMatch(/^تعذّرت قراءة تغيير واحد\./);
+        expect(unreadSentence(2)).toMatch(/^تعذّرت قراءة تغييرين\./);
+        expect(unreadSentence(4)).toMatch(/^تعذّرت قراءة 4 تغييرات\./);
+        expect(unreadSentence(11)).toMatch(/^تعذّرت قراءة 11 تغييرًا\./);
+        expect(unreadSentence(100)).toMatch(/^تعذّرت قراءة 100 تغيير\./);
+        applyLocale('en');
     });
 });

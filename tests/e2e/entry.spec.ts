@@ -1,5 +1,5 @@
 import {fakeAndroid, nativeCalls, pressBack} from './support/native-fake';
-import {expect, openApp, read, test, write} from './support/test';
+import {expect, openApp, read, stored, test, write} from './support/test';
 
 test('the first entry: from the empty screen to a line on home', async ({page}) => {
     await openApp(page);
@@ -140,10 +140,7 @@ test('how, note and date are kept, and the future is refused', async ({page}) =>
     await page.getByTestId('date').fill('2025-10-12');
     await page.getByTestId('save').click();
     await expect(page.getByTestId('saved')).toBeVisible();
-    const stored = await page.evaluate(() =>
-        JSON.parse(localStorage.getItem('maktuba.temporary') ?? '[]').at(-1),
-    );
-    expect(stored).toMatchObject({
+    expect((await stored(page)).at(-1)).toMatchObject({
         date: '2025-10-12',
         means: 'transfer',
         note: 'for the car',
@@ -263,7 +260,7 @@ test.describe('on the phone', () => {
         await page.getByTestId('amount').fill('5');
         await page.getByTestId('save').click();
         await expect(page.getByTestId('failed')).toBeVisible();
-        expect(await page.evaluate(() => localStorage.getItem('maktuba.temporary'))).toBeNull();
+        expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
     });
 });
 
