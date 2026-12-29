@@ -9,6 +9,7 @@ interface MaktubaPlugin {
     dial(options: {number: string}): Promise<void>;
     share(options: {text: string}): Promise<void>;
     copy(options: {text: string}): Promise<void>;
+    print(options: {html: string; name: string}): Promise<{done: boolean}>;
     about(): Promise<{testBuild: boolean; currency: string}>;
 }
 const Maktuba = registerPlugin<MaktubaPlugin>('Maktuba');
@@ -77,6 +78,18 @@ export async function shareText(text: string): Promise<boolean> {
 export async function copyText(text: string): Promise<boolean> {
     if (isNative()) return worked(Maktuba.copy({text}));
     return navigator.clipboard ? worked(navigator.clipboard.writeText(text)) : false;
+}
+
+/**
+ * Opens the phone's own print screen, for paper or "Save as PDF". Answers when that is over, which can
+ * be long after for a printer: "done" only when Android says the page was printed or saved.
+ */
+export async function printPage(html: string, name: string): Promise<'done' | 'stopped' | 'failed'> {
+    if (!isNative()) return 'failed';
+    return Maktuba.print({html, name}).then(
+        ({done}) => (done ? 'done' : 'stopped'),
+        () => 'failed',
+    );
 }
 
 type About = {testBuild: boolean; currency: string | null};

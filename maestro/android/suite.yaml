@@ -12,3 +12,4 @@ appId: ${APP_ID}
 - runFlow: flows/06-other-currency.yaml
 - runFlow: flows/07-statement.yaml
 - runFlow: flows/08-totals.yaml
+- runFlow: flows/09-export.yaml

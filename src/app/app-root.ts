@@ -4,13 +4,15 @@ import {decimalsOf} from '../lib/money/currencies';
 import {type Change, type Person, settleDoubts, view} from '../lib/record';
 import type {EntryPage} from './entry-page';
 import './entry-page';
+import type {Export, ExportPage, ExportState} from './export-page';
+import './export-page';
 import type {ForgivePage} from './forgive-page';
 import './forgive-page';
 import type {HomePage} from './home-page';
 import './home-page';
 import type {Movement} from '../lib/money/entry';
 import type {Balance} from '../lib/money/ledger';
-import {about, onBackButton} from './native';
+import {about, onBackButton, printPage} from './native';
 import type {PersonForm} from './person-form';
 import './person-form';
 import type {PersonPage} from './person-page';
@@ -24,6 +26,9 @@ import {type Add, LocalizedElement, type Saved} from './ui';
 
 /** Long enough to read the line and reach "Correct". */
 const SAVED_MS = 8000;
+
+/** More than the print screen needs to open. */
+const OPENING_MS = 3000;
 
 /** The entry being written: with this person or none yet, correcting one, or closing a balance. */
 interface Writing {
@@ -61,6 +66,10 @@ export class AppRoot extends LocalizedElement {
     @state() private counting = false;
     /** The statement of that person is open. */
     @state() private stating = false;
+    /** The page to sign is open, over home or the totals. */
+    @state() private exporting = false;
+    @state() private exported: ExportState = null;
+    @state() private printing = false;
     @state() private saved: Saved = null;
     @state() private unfolded = false;
     /** How far each page was scrolled, to come back to the same place. */
@@ -75,6 +84,7 @@ export class AppRoot extends LocalizedElement {
     @query('mk-person-form') private form!: PersonForm | null;
     @query('mk-entry') private entry!: EntryPage | null;
     @query('mk-forgive') private forgive!: ForgivePage | null;
+    @query('mk-export') private exporter!: ExportPage | null;
     @query('mk-totals') private totals!: TotalsPage | null;
     @query('mk-statement') private statement!: StatementPage | null;
 
@@ -104,6 +114,10 @@ export class AppRoot extends LocalizedElement {
                 this.forgive.back();
                 return true;
             }
+            if (this.exporter) {
+                this.exporter.back();
+                return true;
+            }
             if (this.totals) {
                 this.totals.back();
                 return true;
@@ -124,11 +138,16 @@ export class AppRoot extends LocalizedElement {
         });
     }
 
-    /** Writes everything or nothing. False when it could not. One at a time. */
+    /** Writes everything or nothing. */
+    private async writeDown(added: readonly Change[]): Promise<void> {
+        this.record = view(await save(settleDoubts(await load(), added)));
+    }
+
+    /** The same for a screen that shows `failed`. False when it could not. One at a time. */
     private async store(added: readonly Change[]): Promise<boolean> {
         this.saving = true;
         try {
-            this.record = view(await save(settleDoubts(await load(), added)));
+            await this.writeDown(added);
             this.failed = false;
             return true;
         } catch {
@@ -156,6 +175,34 @@ export class AppRoot extends LocalizedElement {
     private async cancel(e: CustomEvent<Change[]>) {
         this.saved = null;
         if (!this.saving && (await this.store(e.detail))) this.say('cancelled');
+    }
+
+    /** Prints the page. Only when Android says it is done does the count of changes start again. */
+    private async print({detail: {owner, day, name, html}}: CustomEvent<Export>) {
+        this.printing = true;
+        this.exported = null;
+        const opened = window.setTimeout(() => {
+            this.printing = false;
+        }, OPENING_MS);
+        try {
+            if (owner !== this.record.owner) await this.writeDown([{type: 'owner', name: owner}]);
+            const covers = this.record.written;
+            const result = await printPage(html, name);
+            if (result === 'done') await this.writeDown([{type: 'export', date: day, covers}]);
+            this.exported = result === 'done' ? 'done' : result === 'failed' ? 'not_printed' : null;
+        } catch {
+            this.exported = 'not_saved';
+        } finally {
+            clearTimeout(opened);
+            this.printing = false;
+        }
+    }
+
+    private openExport() {
+        if (!this.counting) this.remember();
+        this.saved = null;
+        this.exported = null;
+        this.exporting = true;
     }
 
     private say(saved: Saved) {
@@ -275,9 +322,21 @@ export class AppRoot extends LocalizedElement {
                     void this.scrollBack();
                 }}
             ></mk-person-page>`;
+        if (this.exporting)
+            return html`<mk-export
+                .record=${record}
+                .result=${this.exported}
+                .opening=${this.printing}
+                @mk-print=${this.print}
+                @mk-close=${() => {
+                    this.exporting = false;
+                    if (!this.counting) void this.scrollBack();
+                }}
+            ></mk-export>`;
         if (this.counting)
             return html`<mk-totals
                 .record=${record}
+                @mk-export=${this.openExport}
                 @mk-close=${() => {
                     this.counting = false;
                     void this.scrollBack();
@@ -290,6 +349,7 @@ export class AppRoot extends LocalizedElement {
             @mk-fold=${() => {
                 this.unfolded = !this.unfolded;
             }}
+            @mk-export=${this.openExport}
             @mk-totals=${() => {
                 this.remember();
                 this.saved = null;

@@ -3,6 +3,7 @@ import {customElement, property, query} from 'lit/decorators.js';
 import {dayText} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatMoney} from '../lib/money/amount';
+import {exportLine} from '../lib/page';
 import {
     GROUPS,
     type Group,
@@ -14,7 +15,16 @@ import {
     settledOf,
 } from '../lib/record';
 import {isolate, moneyText} from '../lib/sentences';
-import {type Add, downIcon, LocalizedElement, plusIcon, type Saved, savedLine, screenStyles} from './ui';
+import {
+    type Add,
+    downIcon,
+    forwardIcon,
+    LocalizedElement,
+    plusIcon,
+    type Saved,
+    savedLine,
+    screenStyles,
+} from './ui';
 
 // Written out in full so the translation check sees every key in use.
 const TITLE: Record<Group, MessageKey> = {
@@ -85,6 +95,21 @@ export class HomePage extends LocalizedElement {
             }
             .open:focus-visible {
                 outline-offset: -3px;
+            }
+            .export {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                width: 100%;
+                min-height: 44px;
+                padding: 8px 11px;
+                border: 0;
+                border-radius: var(--round-m);
+                background: var(--warn-bg);
+                color: var(--warn);
+                font-size: var(--size-s);
+                text-align: start;
             }
             .fold {
                 display: flex;
@@ -175,6 +200,20 @@ export class HomePage extends LocalizedElement {
         </section>`;
     }
 
+    private exportLine() {
+        const text = exportLine(this.record);
+        if (!text) return nothing;
+        return html`<button
+            class="export"
+            id="open-export"
+            data-testid="open-export"
+            @click=${() => this.tell('mk-export')}
+        >
+            <span>${text}</span>
+            <span class="flip">${forwardIcon}</span>
+        </button>`;
+    }
+
     private settled() {
         const rows = settledOf(this.record);
         if (!rows.length) return nothing;
@@ -225,7 +264,7 @@ export class HomePage extends LocalizedElement {
                                   <p>${t('home.empty_hint')}</p>
                               </div>
                           </div>`
-                        : html`${GROUPS.map((g) => this.group(g))} ${this.settled()}`
+                        : html`${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
                 }
             </div>
             ${savedLine(this.saved, (entry) => this.tell('mk-correct', entry))}

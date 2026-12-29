@@ -5,7 +5,7 @@ No account, no server, no internet permission.
 
 **State: being built.** You can write an entry, open a person, correct or cancel an entry,
 forgive a debt, take a repayment in another currency, note what was agreed, send one person their
-statement as text, and read the totals. For now entries are **not encrypted
+statement as text, read the totals, and export the page to sign as PDF. For now entries are **not encrypted
 yet**, so only the test app (Maktuba Dev) saves them. Any other build refuses to save. Use invented data only.
 
 ## Development
@@ -54,7 +54,7 @@ real entries in it.
 - `src/app/app-root.ts`: which screen is open, and saving.
 - `src/lib/record.ts`: everything the screens show, worked out from the list of changes.
 - `src/lib/`: other logic without a screen. `sentences.ts` says a balance in words, `statement.ts` writes the text
-  sent to one person.
+  sent to one person, `page.ts` the page to print and sign.
 - `src/app/`: the screens, and `native.ts` for everything Android.
 - `src/app/store.ts`: temporary. It keeps the changes unencrypted, and goes away with the encrypted record file.
 - `android/app/src/main/java/org/openwaqf/maktuba/`: the small Android side.

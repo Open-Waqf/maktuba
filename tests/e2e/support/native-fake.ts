@@ -16,10 +16,10 @@ export type NativeCall = {plugin: string; method: string; options: Record<string
 const METHODS: Record<string, string[]> = {
     App: ['addListener', 'removeListener', 'minimizeApp'],
     SystemBars: ['setStyle'],
-    Maktuba: ['setTheme', 'about', 'dial', 'share', 'copy'],
+    Maktuba: ['setTheme', 'about', 'dial', 'share', 'copy', 'print'],
 };
 
-export type FakePhone = {testBuild?: boolean; currency?: string};
+export type FakePhone = {testBuild?: boolean; currency?: string; print?: 'stopped' | 'fails' | 'waits'};
 
 export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
     await page.addInitScript(
@@ -41,6 +41,11 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                 async nativePromise(plugin: string, method: string, options: Record<string, unknown>) {
                     calls.push({plugin, method, options});
                     if (method === 'about') return {testBuild: true, currency: 'MAD', ...phone};
+                    if (method === 'print') {
+                        if (phone.print === 'fails') throw new Error('The print screen did not open');
+                        if (phone.print === 'waits') await new Promise(() => {});
+                        return {done: phone.print !== 'stopped'};
+                    }
                     return {};
                 },
                 nativeCallback(

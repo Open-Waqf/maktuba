@@ -27,8 +27,23 @@ export interface Person {
     readonly doubtful?: true;
 }
 
+/** The owner's name, for the page that is signed. A later one replaces it. */
+export interface Owner {
+    readonly type: 'owner';
+    readonly name: string;
+}
+
+/** The page was printed or saved as PDF. */
+export interface Exported {
+    readonly type: 'export';
+    /** The day written on the page. */
+    readonly date: string;
+    /** How many changes the record had when the page was made. More may have come while it printed. */
+    readonly covers: number;
+}
+
 /** One thing the owner did. A later change to the same person replaces the earlier one. */
-export type Change = Person | Entry | Cancellation;
+export type Change = Person | Entry | Cancellation | Owner | Exported;
 
 export interface RecordView {
     readonly people: ReadonlyMap<string, Person>;
@@ -37,22 +52,62 @@ export interface RecordView {
     readonly ledger: Ledger;
     /** People by their last written entry, newest first. */
     readonly recent: readonly Person[];
+    /** The owner's name, "" until it is typed. */
+    readonly owner: string;
+    /** How many changes are written, of any type. */
+    readonly written: number;
+    /** The last page exported, and what the owner changed since. */
+    readonly exported: {readonly date: string; readonly since: number} | null;
 }
 
 export function view(changes: readonly Change[]): RecordView {
     const people = new Map<string, Person>();
     const entries: Entry[] = [];
     const cancelled = new Set<string>();
+    let owner = '';
+    let last: Exported | null = null;
     for (const c of changes) {
         if (c.type === 'person') people.set(c.id, c);
         else if (c.type === 'cancellation') cancelled.add(c.cancels);
+        else if (c.type === 'owner') owner = c.name;
+        // A slow printer can finish an older page after a newer one.
+        else if (c.type === 'export') last = last && last.covers > c.covers ? last : c;
         else entries.push(c);
     }
-    const last = new Map<string, number>();
-    for (const [i, e] of entries.entries()) last.set(e.person, i);
-    const recent = [...people.values()].sort((a, b) => (last.get(b.id) ?? -1) - (last.get(a.id) ?? -1));
-    return {people, entries, cancelled, ledger: ledger(entries, cancelled), recent};
+    const newest = new Map<string, number>();
+    for (const [i, e] of entries.entries()) newest.set(e.person, i);
+    const recent = [...people.values()].sort((a, b) => (newest.get(b.id) ?? -1) - (newest.get(a.id) ?? -1));
+    return {
+        people,
+        entries,
+        cancelled,
+        ledger: ledger(entries, cancelled),
+        recent,
+        owner,
+        written: changes.length,
+        exported: last && {date: last.date, since: changesSince(changes, last.covers)},
+    };
 }
+
+/**
+ * What the owner did after the first `covers` changes. A person made for a new entry is part of that
+ * entry, and "doubtful" going off by itself is nobody's doing: neither counts.
+ */
+function changesSince(changes: readonly Change[], covers: number): number {
+    const known = new Map<string, Person>();
+    let count = 0;
+    for (const [i, c] of changes.entries()) {
+        const before = c.type === 'person' ? known.get(c.id) : undefined;
+        if (c.type === 'person') known.set(c.id, c);
+        if (i < covers || c.type === 'export') continue;
+        if (c.type === 'person' && (!before || wentOff(changes.slice(0, i), before, c))) continue;
+        count++;
+    }
+    return count;
+}
+
+const wentOff = (written: readonly Change[], before: Person, after: Person): boolean =>
+    !!before.doubtful && !after.doubtful && !owesMe(view(written), after.id);
 
 export const owesMe = (record: RecordView, person: string): boolean =>
     record.ledger.balances.some((b) => b.person === person && groupOf(b) === 'owedToMe');

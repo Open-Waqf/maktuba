@@ -9,6 +9,10 @@ Maktuba is being built. This page describes what the current version does, and g
 - **A statement** is sent only by you: the app shows the text, then opens your phone's own share menu, where you choose
   the app and the person. It holds one person's entries. Notes are left out unless you add them, and cancelled entries
   or the "doubtful" mark are never in it. After that, the app you chose has the text.
+- **The exported page** holds every open balance, with names, phone numbers, what was agreed, the notes of what is still
+  kept, and the "doubtful" mark. It is made only when you tap, by your phone's own print screen, where you choose a
+  printer or a place for the PDF. The PDF is **not encrypted**: who has it can read it. Your name is typed by you, for
+  this page only.
 - **What is read from the phone.** The country in its settings, to suggest the first currency. It is not kept.
 - **No internet.** The app does not have the internet permission, so it cannot send anything by itself.
 - **No tracking.** No analytics, crash reporting or advertising library is inside. `npm run check:android` reads

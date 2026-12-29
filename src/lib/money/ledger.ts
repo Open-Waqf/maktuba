@@ -90,6 +90,9 @@ function families(entries: readonly Entry[], cancelled: Cancelled) {
     };
 }
 
+/** Money newly kept, by me or for me, and not a return. */
+export const isOpening = (word: Word): boolean => word === 'received_to_keep' || word === 'left_with_them';
+
 /** Splits a change into what it settles first, then what is new. */
 function wordsFor(e: Movement, before: number, change: number): Array<[Word, number]> {
     const size = Math.abs(change);

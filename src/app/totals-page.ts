@@ -65,9 +65,20 @@ export class TotalsPage extends LocalizedElement {
                 </button>
                 <h1>${t('totals.title')}</h1>
             </header>
-            <div class="body">
+            <!-- Nothing in it can be focused, so the list itself is: a keyboard must be able to scroll it. -->
+            <div class="body" tabindex="0" role="group" aria-label=${t('totals.title')}>
                 ${GROUPS.map(([name, title]) => this.group(name, title, totals[name]))}
                 <p class="hint" data-testid="totals-hint">${t('totals.hint')}</p>
+            </div>
+            <div class="foot">
+                <button
+                    class="btn ghost"
+                    id="totals-export"
+                    data-testid="totals-export"
+                    @click=${() => this.tell('mk-export')}
+                >
+                    ${t('export.title')}
+                </button>
             </div>
         `;
     }

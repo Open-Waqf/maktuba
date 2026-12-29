@@ -1,0 +1,31 @@
+# The page to sign: Android's own print screen opens over it. Leaving it is not an export, so the line
+# on the home screen stays. Saving the PDF is checked by hand (docs/TESTING.md).
+# Starts from what is left by 08-totals.yaml.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "open-export"
+    timeout: 20000
+- tapOn:
+    id: "open-export"
+- tapOn:
+    id: "owner"
+- inputText: "Ahmed"
+- hideKeyboard
+- tapOn:
+    id: "print"
+- extendedWaitUntil:
+    notVisible:
+      id: "print"
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible:
+      id: "rename"
+    timeout: 10000
+- tapOn:
+    id: "export-back"
+- assertVisible:
+    id: "open-export"

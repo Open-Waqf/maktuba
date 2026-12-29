@@ -37,3 +37,9 @@ machines are noisy. When a change touches startup, compare the number before and
   then goes one step back.
 - The same loss happens to entries while they are in the temporary storage: a cancellation was gone when the app was
   stopped at once, and kept after 7 seconds. The encrypted record file must be on disk before the app says "saved".
+
+## Seen on the phone (29 December 2026, Moto G75 5G, Android 16)
+
+- Printing: Android reports a saved PDF as "completed" as soon as the file is written, and "cancelled" when the print
+  screen is left. Only "completed" resets the count of changes since the last export.
+- Not tested: a paper printer. It may finish after the app is closed, and then the count is not reset.
