@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The test app keeps its own name in Arabic too, so it is never taken for the real one. -->
+<resources>
+    <string name="app_name">مكتوبة Dev</string>
+    <string name="title_activity_main">مكتوبة Dev</string>
+</resources>
