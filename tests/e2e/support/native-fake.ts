@@ -140,6 +140,7 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                             pending: false,
                             problem: '',
                             last: 0,
+                            name: fresh ? '' : 'Maktuba',
                             note: false,
                             moved: false,
                         };
@@ -154,7 +155,16 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                                 throw Object.assign(new Error('No folder'), {
                                     code: folder === 'none' ? 'failed' : 'cancelled',
                                 });
-                            Object.assign(copy, {folder: true, asked: true, problem: ''});
+                            // A second folder is another place: nothing was written there yet.
+                            Object.assign(copy, {
+                                folder: true,
+                                asked: true,
+                                problem: '',
+                                name:
+                                    localStorage.getItem('fake.folder.name') ??
+                                    (copy.folder ? 'Other' : 'Maktuba'),
+                                last: copy.folder ? 0 : copy.last,
+                            });
                         }
                         // "moved": the folder holds the copy of another phone that continues this record.
                         if (folder === 'moved' && copy.folder && method !== 'copyState') {

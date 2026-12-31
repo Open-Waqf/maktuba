@@ -205,6 +205,7 @@ export class ExportPage extends LocalizedElement {
                 <h1>${t('export.title')}</h1>
             </header>
             <div class="body">
+                <p class="hint" id="export-what" data-testid="export-what">${t('export.what')}</p>
                 <div class="owner">${this.name()}</div>
                 <div class="viewer">
                     <div class="paper" id="page" data-testid="page">

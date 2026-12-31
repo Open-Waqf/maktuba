@@ -19,6 +19,7 @@ import type {CopyState} from './native';
 import type {Health, KeyStatus} from './record-store';
 import {
     type Add,
+    copyWhen,
     downIcon,
     forwardIcon,
     gearIcon,
@@ -287,7 +288,7 @@ export class HomePage extends LocalizedElement {
             data-testid="open-export"
             @click=${() => this.tell('mk-export')}
         >
-            <span>${text}</span>
+            <span><strong>${t('export.title')}</strong><br />${text}</span>
             <span class="flip">${forwardIcon}</span>
         </button>`;
     }
@@ -330,7 +331,7 @@ export class HomePage extends LocalizedElement {
         return html`<div class="copy" role="alert" id="copy-problem" data-testid="copy-problem">
                 <p>
                     ${t(gone ? 'copy.gone' : 'copy.failed')}
-                    ${copy.last ? t('copy.last', {day: dayText(copy.last, getLocale())}) : nothing}
+                    ${copy.last ? t('copy.last', {when: copyWhen(copy) ?? ''}) : nothing}
                 </p>
                 <div class="two">
                     ${

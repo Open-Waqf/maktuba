@@ -2,7 +2,7 @@
 
 Maktuba is being built. This page describes what the current version does, and grows with it.
 
-- **What is kept.** Your language and theme, on your phone. Your entries are in one encrypted file, in the app's own
+- **What is kept.** Your language and theme, on your phone, chosen in the settings. Your entries are in one encrypted file, in the app's own
   folder. Without the key, the file shows its format, two ids made at random, the moment the record was started
   and the moment the file was written, and the number and size of the changes. Never a name or an amount.
 - **The key.** It is made on your phone and never leaves it, except on the sheet you print. The phone's secure
@@ -22,8 +22,10 @@ Maktuba is being built. This page describes what the current version does, and g
   Drive. After each change the app writes the same encrypted file there. That folder is the only place outside its own
   storage the app can write to. The app has no internet access: the app of the folder (Drive, for example) sends the
   copy, and whoever runs that service then holds an encrypted file that only your key opens. The copy before the last
-  one is kept beside it. You can say "Not now": the app then keeps a line on the home screen.
-- **"Send the file"** is offered when the copy cannot be written. It opens your phone's own share menu with the
+  one is kept beside it. You can say "Not now": the app then keeps a line on the home screen. The settings show the
+  folder's name, as its app gives it, and when the last copy was written. You can choose another folder there: the
+  copies in the old one stay where they are, and the app gives up its right on the old folder.
+- **"Send a backup of my record"** is in the settings, and on the home screen when the copy cannot be written. It opens your phone's own share menu with the
   encrypted file, and you choose where it goes.
 - **Bringing a record back.** On an empty app you choose the file of your copy in Android's own file screen, then
   give the key, by a photo of your sheet or by typing. The app reads that one file and nothing else. Nothing is written

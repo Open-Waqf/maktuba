@@ -132,7 +132,7 @@ test('in Arabic, as approved @rtl-only', async ({page}) => {
     await write(page, 'يوسف', {amount: '300', currency: 'EUR'});
     await write(page, 'يوسف', {way: 'received', amount: '200', currency: 'EUR'});
     await openPerson(page, 'يوسف');
-    await expect(page.getByTestId('open-statement')).toContainText('كشف حساب للإرسال');
+    await expect(page.getByTestId('open-statement')).toContainText('إرسال معاملاتنا إلى');
     await page.getByTestId('open-statement').click();
     expect(bare(await page.getByRole('heading').innerText())).toBe('كشف حساب يوسف');
     await expect(page.getByTestId('language-ar')).toBeChecked();

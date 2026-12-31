@@ -1,6 +1,7 @@
 // ui.ts: small pieces shared by the screens.
 import {css, html, LitElement, nothing, svg, type TemplateResult} from 'lit';
-import {t} from '../lib/i18n';
+import {clockText, dayText} from '../lib/day';
+import {getLocale, t} from '../lib/i18n';
 import {grouped, typedDigits} from '../lib/key';
 import type {Movement} from '../lib/money/entry';
 import type {Balance} from '../lib/money/ledger';
@@ -627,3 +628,9 @@ export const keyField = (typed: string, change: (typed: string) => void) =>
                 change(field.value);
             }}
         ></textarea>`;
+
+/** "31 December, 14:05": when the last copy outside the phone was written. Null when there is none. */
+export const copyWhen = (copy: {last: string | null; at: string | null}): string | null =>
+    copy.last && copy.at
+        ? t('copy.when', {day: dayText(copy.last, getLocale()), time: clockText(copy.at)})
+        : null;

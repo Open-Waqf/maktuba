@@ -3,6 +3,8 @@
 
 export type Locale = 'en' | 'ar';
 export const LOCALES: readonly Locale[] = ['en', 'ar'];
+/** Each language in its own words, so that someone who landed in the wrong one finds theirs. */
+export const LOCALE_NAMES: Record<Locale, string> = {en: 'English', ar: 'العربية'};
 const STORAGE_KEY = 'maktuba.locale';
 
 const EN_MESSAGES = {
@@ -126,7 +128,8 @@ const EN_MESSAGES = {
     'forgive.confirm': 'Confirm forgiving',
     'forgive.more_time': 'Give more time instead',
     'forgive.only_if': 'Write this only if {{name}} said it to you.',
-    'statement.open': 'Statement to send',
+    'statement.open': 'Send {{name}} our entries',
+    'statement.what': 'The entries between you two, as text.',
     'statement.title': 'Statement for {{name}}',
     'statement.language': 'Language of the text',
     'statement.with_notes': 'Add the notes',
@@ -156,7 +159,8 @@ const EN_MESSAGES = {
     'statement.keeps_for_me': '{{name}} still keeps for me:',
     'statement.nothing': 'Nothing remains',
     'statement.agreed': 'Agreed: {{what}}',
-    'export.title': 'Export as PDF',
+    'export.title': 'Debts and amanahs as PDF',
+    'export.what': 'Everything still open today, to print and sign. Anyone who has it can read it.',
     'export.none': 'Not exported yet',
     'export.last': 'Last export: {{day}} · {{changes}}',
     'export.one': '1 change',
@@ -207,9 +211,22 @@ const EN_MESSAGES = {
     'copy.none': 'No copy outside the phone yet.',
     'copy.failed': 'The copy could not be written. Your record is safe on this phone.',
     'copy.gone': 'The folder of your copy is no longer there. Your record is safe on this phone.',
-    'copy.last': 'Last copy: {{day}}.',
+    'copy.last': 'Last copy: {{when}}.',
+    'copy.when': '{{day}}, {{time}}',
+    'copy.row': 'Copy outside the phone',
+    'copy.row_folder': 'Folder: {{name}}',
+    'copy.row_last': 'Last copy: {{when}}',
+    'copy.row_none': 'No copy outside the phone yet. Choose a folder.',
+    'copy.here': 'After each change, Maktuba writes an encrypted copy of your record into this folder.',
+    'copy.folder': 'Folder',
+    'copy.last_label': 'Last copy',
+    'copy.not_yet': 'Not written yet',
+    'copy.change': 'Change the folder',
+    'copy.change_hint':
+        'The copies already in the old folder stay there. Maktuba writes a new copy into the new folder at once.',
     'copy.retry': 'Try again',
-    'copy.send': 'Send the file',
+    'copy.send': 'Send a backup of my record',
+    'copy.send_what': 'The whole record, encrypted. It opens only in Maktuba, with your key.',
     'copy.other':
         'This folder already holds the copy of another record. It was left as it is. Your copy is written beside it.',
     'copy.ok': 'OK',
@@ -233,6 +250,14 @@ const EN_MESSAGES = {
     'restore.old':
         'This record now continues on another phone. Here it can only be read, as it was on {{day}}.',
     'settings.title': 'Settings',
+    'settings.record': 'My record',
+    'settings.app': 'This app',
+    'settings.language': 'Language',
+    'settings.same_language': 'Same as the phone',
+    'settings.theme': 'Theme',
+    'settings.theme_system': 'Same as the phone',
+    'settings.theme_light': 'Light',
+    'settings.theme_dark': 'Dark',
     'key.title': 'Your key',
     'key.unchecked': 'Your key is not checked yet',
     'key.hint': 'This key opens your copy on a new phone. Print it and keep it at home.',
@@ -404,7 +429,8 @@ const AR_MESSAGES: Messages = {
     'forgive.confirm': 'تأكيد التنازل',
     'forgive.more_time': 'تمديد الأجل بدلًا من ذلك',
     'forgive.only_if': 'يُسجَّل بعد التأكّد من تنازل {{name}} عن الدَّين.',
-    'statement.open': 'كشف حساب للإرسال',
+    'statement.open': 'إرسال معاملاتنا إلى {{name}}',
+    'statement.what': 'المعاملات بينكما، نصًّا.',
     'statement.title': 'كشف حساب {{name}}',
     'statement.language': 'لغة النص',
     'statement.with_notes': 'إضافة الملاحظات',
@@ -434,7 +460,8 @@ const AR_MESSAGES: Messages = {
     'statement.keeps_for_me': 'أماناتي الباقية عند {{name}}:',
     'statement.nothing': 'لم يبقَ شيء',
     'statement.agreed': 'الاتفاق: {{what}}',
-    'export.title': 'تصدير PDF',
+    'export.title': 'الديون والأمانات في ملف PDF',
+    'export.what': 'كل ما هو قائم اليوم، للطباعة والتوقيع. من يملكه يستطيع قراءته.',
     'export.none': 'لم يُصدَّر السجلّ بعد',
     'export.last': 'آخر تصدير: {{day}} · {{changes}}',
     'export.one': 'تغيير واحد',
@@ -482,9 +509,22 @@ const AR_MESSAGES: Messages = {
     'copy.none': 'لا توجد نسخة خارج الهاتف بعد.',
     'copy.failed': 'تعذّرت كتابة النسخة. سجلّك محفوظ على هذا الهاتف.',
     'copy.gone': 'مجلّد نسختك لم يعد موجودًا. سجلّك محفوظ على هذا الهاتف.',
-    'copy.last': 'آخر نسخة: {{day}}.',
+    'copy.last': 'آخر نسخة: {{when}}.',
+    'copy.when': '{{day}}، {{time}}',
+    'copy.row': 'النسخة خارج الهاتف',
+    'copy.row_folder': 'المجلّد: {{name}}',
+    'copy.row_last': 'آخر نسخة: {{when}}',
+    'copy.row_none': 'لا توجد نسخة خارج الهاتف بعد. اختر مجلّدًا.',
+    'copy.here': 'بعد كل تغيير، يكتب «مكتوبة» نسخة مشفّرة من سجلّك في هذا المجلّد.',
+    'copy.folder': 'المجلّد',
+    'copy.last_label': 'آخر نسخة',
+    'copy.not_yet': 'لم تُكتب بعد',
+    'copy.change': 'تغيير المجلّد',
+    'copy.change_hint':
+        'النسخ الموجودة في المجلّد القديم تبقى فيه. يكتب «مكتوبة» نسخة جديدة في المجلّد الجديد فورًا.',
     'copy.retry': 'إعادة المحاولة',
-    'copy.send': 'إرسال الملف',
+    'copy.send': 'إرسال نسخة احتياطية من سجلّي',
+    'copy.send_what': 'السجلّ كاملًا ومشفّرًا. لا يُفتح إلا في «مكتوبة» وبمفتاحك.',
     'copy.other': 'في هذا المجلّد نسخة لسجلّ آخر. تُركت كما هي، ونسختك تُكتب بجانبها.',
     'copy.ok': 'حسنًا',
     'restore.have': 'لديّ نسخة من سجلّي',
@@ -505,6 +545,14 @@ const AR_MESSAGES: Messages = {
     'restore.back': 'عاد سجلّك كما كان في {{day}}.',
     'restore.old': 'هذا السجلّ يُكمَل الآن على هاتف آخر. هنا يمكن قراءته فقط، كما كان في {{day}}.',
     'settings.title': 'الإعدادات',
+    'settings.record': 'سجلّي',
+    'settings.app': 'هذا التطبيق',
+    'settings.language': 'اللغة',
+    'settings.same_language': 'مثل لغة الهاتف',
+    'settings.theme': 'المظهر',
+    'settings.theme_system': 'مثل الهاتف',
+    'settings.theme_light': 'فاتح',
+    'settings.theme_dark': 'داكن',
     'key.title': 'مفتاحك',
     'key.unchecked': 'لم يتمّ التحقق من مفتاحك بعد',
     'key.hint': 'هذا المفتاح يفتح نسختك على هاتف جديد. اطبعه واحفظه في البيت.',
@@ -583,14 +631,31 @@ export function pickLocale(saved: string | null, preferred: readonly string[]): 
     return 'en';
 }
 
-export function initialLocale(): Locale {
-    let saved: string | null = null;
+/** The language the owner chose by hand. Null: the app follows the phone. */
+export function savedLocale(): Locale | null {
     try {
-        saved = localStorage.getItem(STORAGE_KEY);
+        return LOCALES.find((l) => l === localStorage.getItem(STORAGE_KEY)) ?? null;
     } catch {
         // Storage can be blocked; the phone's language is still used.
+        return null;
     }
-    return pickLocale(saved, navigator.languages ?? [navigator.language]);
+}
+
+export const initialLocale = (): Locale =>
+    pickLocale(savedLocale(), navigator.languages ?? [navigator.language]);
+
+/** The owner's choice in the settings. Null: follow the phone again. */
+export function chooseLocale(choice: Locale | null): void {
+    if (choice) {
+        applyLocale(choice, true);
+        return;
+    }
+    try {
+        localStorage.removeItem(STORAGE_KEY);
+    } catch {
+        // Nothing was kept, so there is nothing to forget.
+    }
+    applyLocale(initialLocale());
 }
 
 /** Switches the language, sets lang and dir on <html>, and tells the app to redraw. */

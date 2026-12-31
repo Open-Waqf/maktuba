@@ -24,6 +24,7 @@ interface CopyAnswer {
     pending: boolean;
     problem: string;
     last: number;
+    name?: string;
     note: boolean;
     moved: boolean;
 }
@@ -40,6 +41,10 @@ export interface CopyState {
     readonly problem: 'failed' | 'gone' | null;
     /** The day of the last copy written. */
     readonly last: string | null;
+    /** The moment of the last copy written. */
+    readonly at: string | null;
+    /** The name of the folder, when its app gave one. */
+    readonly name: string | null;
     /** The folder holds another copy, left as it is, and the owner has not been told yet. */
     readonly note: boolean;
     /** Another phone continues this record: this one only shows it. */
@@ -240,6 +245,8 @@ const copyOf = (got: Partial<CopyAnswer>): CopyState => ({
     pending: got.pending === true,
     problem: got.problem === 'failed' || got.problem === 'gone' ? got.problem : null,
     last: got.last ? toDay(new Date(got.last)) : null,
+    at: got.last ? new Date(got.last).toISOString() : null,
+    name: got.name || null,
     note: got.note === true,
     moved: got.moved === true,
 });

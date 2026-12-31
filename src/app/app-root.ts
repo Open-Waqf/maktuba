@@ -4,7 +4,7 @@ import {dayFull} from '../lib/day';
 import {getLocale, t} from '../lib/i18n';
 import {decimalsOf} from '../lib/money/currencies';
 import {type Change, type Person, settleDoubts, view} from '../lib/record';
-import type {CopyPage} from './copy-page';
+import type {CopyFolder, CopyPage} from './copy-page';
 import './copy-page';
 import type {EntryPage} from './entry-page';
 import './entry-page';
@@ -28,7 +28,7 @@ import type {PersonPage} from './person-page';
 import './person-page';
 import type {StatementPage} from './statement-page';
 import './statement-page';
-import type {SettingsPage} from './settings-page';
+import type {LanguagePage, SettingsPage} from './settings-page';
 import './settings-page';
 import type {TotalsPage} from './totals-page';
 import './totals-page';
@@ -70,7 +70,7 @@ const OPENING_MS = 3000;
 const AWAY_MS = 60_000;
 
 /** A screen about the key or the copy, over home. */
-type Panel = 'settings' | 'key' | 'sheet' | 'check' | 'copy' | 'restore';
+type Panel = 'settings' | 'language' | 'folder' | 'key' | 'sheet' | 'check' | 'copy' | 'restore';
 
 /** The entry being written: with this person or none yet, correcting one, or closing a balance. */
 interface Writing {
@@ -185,8 +185,19 @@ export class AppRoot extends LocalizedElement {
     @query('mk-export') private exporter!: ExportPage | null;
     @query('mk-totals') private totals!: TotalsPage | null;
     @query('mk-statement') private statement!: StatementPage | null;
-    @query('mk-settings, mk-key, mk-key-sheet, mk-key-check, mk-copy, mk-restore')
-    private keyScreen!: SettingsPage | KeyPage | KeySheet | KeyCheck | CopyPage | RestorePage | null;
+    @query(
+        'mk-settings, mk-language, mk-copy-folder, mk-key, mk-key-sheet, mk-key-check, mk-copy, mk-restore',
+    )
+    private keyScreen!:
+        | SettingsPage
+        | LanguagePage
+        | CopyFolder
+        | KeyPage
+        | KeySheet
+        | KeyCheck
+        | CopyPage
+        | RestorePage
+        | null;
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -663,10 +674,30 @@ export class AppRoot extends LocalizedElement {
                 }}
                 @mk-close=${this.closePanel}
             ></mk-key>`;
+        if (panel === 'language') return html`<mk-language @mk-close=${this.closePanel}></mk-language>`;
+        if (panel === 'folder' && this.copy)
+            return html`<mk-copy-folder
+                .copy=${this.copy}
+                .busy=${this.copying}
+                @mk-folder=${this.folder}
+                @mk-close=${this.closePanel}
+            ></mk-copy-folder>`;
         if (panel === 'settings')
             return html`<mk-settings
                 .status=${this.keyStatus}
+                .copy=${this.copy}
+                .record=${this.copy !== null && this.record.written > 0}
                 @mk-key=${this.openKey}
+                @mk-language=${() => {
+                    this.panel = [...this.panel, 'language'];
+                }}
+                @mk-copy-folder=${() => {
+                    this.panel = [...this.panel, 'folder'];
+                }}
+                @mk-copy-ask=${() => {
+                    this.panel = [...this.panel, 'copy'];
+                }}
+                @mk-copy-send=${() => void sendRecord()}
                 @mk-close=${this.closePanel}
             ></mk-settings>`;
         if (writing)

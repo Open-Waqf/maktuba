@@ -16,7 +16,14 @@ import {
     type Person,
     type RecordView,
 } from '../lib/record';
-import {balanceSentence, fullSentence, groupSentence, moneyText, sentenceAfter} from '../lib/sentences';
+import {
+    balanceSentence,
+    fullSentence,
+    groupSentence,
+    isolate,
+    moneyText,
+    sentenceAfter,
+} from '../lib/sentences';
 import {statementLines} from '../lib/statement';
 import {dial} from './native';
 import {
@@ -274,7 +281,10 @@ export class PersonPage extends LocalizedElement {
                 data-testid="open-statement"
                 @click=${() => this.tell('mk-statement')}
             >
-                <span class="main">${t('statement.open')}</span>
+                <span class="main">
+                    ${t('statement.open', {name: isolate(this.person.name)})}
+                    <small>${t('statement.what')}</small>
+                </span>
                 <span class="flip">${forwardIcon}</span>
             </button>
         </div>`;

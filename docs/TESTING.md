@@ -192,3 +192,13 @@ A second reader went through the format, the key and the restore. Each thing fix
   stops: `FolderCopyTest.java`.
 - Not tested: all of this on a phone. The format changed, so the records and copies written by earlier test builds no
   longer open ("could not be read", and they are not written over).
+
+## The settings
+
+`tests/e2e/settings.spec.ts`: the language list (each language in its own words, kept, and back to the phone's
+language), the three themes (kept, Android told), the copy row (folder name, day and time of the last copy, another
+folder, a folder screen closed with no choice, no folder yet), the backup sent from the settings, and the names of the
+three files in English and Arabic.
+
+- Not tested: all of this on a phone. Whether every folder app gives a name for its folder is not known; without a
+  name the row shows only the last copy.

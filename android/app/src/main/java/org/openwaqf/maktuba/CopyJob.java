@@ -58,6 +58,9 @@ public class CopyJob extends JobService {
     static final String OURS = "ours";
     /** The record came from a copy or a backup: the copies already in the folder are the ones it came from. */
     static final String RESTORED = "restored";
+
+    /** The name of the folder, as its app gave it when the folder was chosen. Only shown. */
+    static final String NAME = "name";
     /** How many bytes the last copy had. A record only grows. */
     static final String SIZE = "size";
     /** The folder holds another copy, and the owner has not been told yet. */
@@ -237,6 +240,17 @@ public class CopyJob extends JobService {
             } catch (RuntimeException e) {
                 // The folder's app did not answer. That says nothing about the folder: try as usual.
                 return found;
+            }
+        }
+
+        /** The folder's name as its app shows it. Null when the app does not say. */
+        static String nameOf(Context context, Uri tree) {
+            Uri folder = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            String[] wanted = { Document.COLUMN_DISPLAY_NAME };
+            try (Cursor c = context.getContentResolver().query(folder, wanted, null, null, null)) {
+                return c != null && c.moveToFirst() ? c.getString(0) : null;
+            } catch (RuntimeException e) {
+                return null;
             }
         }
 

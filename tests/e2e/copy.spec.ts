@@ -119,7 +119,9 @@ test('a copy that cannot be written says so, changes nothing in the record, and 
     await expect(page.getByTestId('copy-problem')).toContainText(
         'The copy could not be written. Your record is safe on this phone. Last copy:',
     );
-    expect(await read(page, 'copy-problem')).toMatch(/Last copy: \d+ \S+\. Try again Send the file$/);
+    expect(await read(page, 'copy-problem')).toMatch(
+        /Last copy: \d+ \S+, \d\d:\d\d\. Try again Send a backup of my record$/,
+    );
     // The entry is saved, and the copy before it is untouched.
     expect(await stored(page)).toHaveLength(3);
     expect((await files(page)).copy).toEqual(before);
@@ -254,14 +256,14 @@ test('in Arabic, the copy as approved @rtl-only', async ({page}) => {
     await set(page, 'fake.folder', 'fails');
     await write(page, 'Karim', {amount: '7'});
     expect(await read(page, 'copy-problem')).toMatch(
-        /^تعذّرت كتابة النسخة\. سجلّك محفوظ على هذا الهاتف\. آخر نسخة: \d+ \S+\. إعادة المحاولة إرسال الملف$/,
+        /^تعذّرت كتابة النسخة\. سجلّك محفوظ على هذا الهاتف\. آخر نسخة: \d+ \S+، \d\d:\d\d\. إعادة المحاولة إرسال نسخة احتياطية من سجلّي$/,
     );
     await set(page, 'fake.folder', 'gone');
     await page.getByTestId('copy-retry').click();
     await expect
         .poll(() => read(page, 'copy-problem'))
         .toMatch(
-            /^مجلّد نسختك لم يعد موجودًا\. سجلّك محفوظ على هذا الهاتف\. آخر نسخة: \d+ \S+\. اختيار مجلّد إرسال الملف$/,
+            /^مجلّد نسختك لم يعد موجودًا\. سجلّك محفوظ على هذا الهاتف\. آخر نسخة: \d+ \S+، \d\d:\d\d\. اختيار مجلّد إرسال نسخة احتياطية من سجلّي$/,
         );
 });
 

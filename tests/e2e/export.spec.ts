@@ -17,7 +17,7 @@ async function print(page: Page, name?: string) {
 
 test('the name is typed once, the page is printed, and the count starts again', async ({page}) => {
     await start(page);
-    await expect(page.getByTestId('open-export')).toHaveText('Not exported yet');
+    await expect(page.getByTestId('open-export')).toHaveText('Debts and amanahs as PDFNot exported yet');
     await page.getByTestId('open-export').click();
     await expect(page.getByTestId('print')).toBeDisabled();
     await print(page, '  Ahmed El Idrissi ');
@@ -33,7 +33,9 @@ test('the name is typed once, the page is printed, and the count starts again', 
     await expect(page.getByTestId('open-export')).toHaveCount(0);
     await write(page, 'Karim', {amount: '500', currency: 'EUR'});
     await write(page, 'Samir', {amount: '5', currency: 'EUR'});
-    expect(await read(page, 'open-export')).toMatch(/^Last export: \d+ \w+ · 2 changes$/);
+    expect(await read(page, 'open-export')).toMatch(
+        /^Debts and amanahs as PDF ?Last export: \d+ \w+ · 2 changes$/,
+    );
 
     // Remembered, also after the app was closed.
     await openApp(page);
@@ -55,7 +57,7 @@ for (const how of ['stopped', 'fails'] as const) {
         await expect(page.getByTestId('failed')).toHaveCount(how === 'fails' ? 1 : 0);
         await expect(page.getByTestId('export-hint')).toContainText('Sign it by hand');
         await page.getByTestId('export-back').click();
-        await expect(page.getByTestId('open-export')).toHaveText('Not exported yet');
+        await expect(page.getByTestId('open-export')).toHaveText('Debts and amanahs as PDFNot exported yet');
     });
 }
 
@@ -109,7 +111,7 @@ test('the printed page fits A4, and the signatures stay together', async ({page,
 
 test('in Arabic, as approved @rtl-only', async ({page}) => {
     await start(page);
-    await expect(page.getByTestId('open-export')).toHaveText('لم يُصدَّر السجلّ بعد');
+    await expect(page.getByTestId('open-export')).toHaveText('الديون والأمانات في ملف PDFلم يُصدَّر السجلّ بعد');
     await page.getByTestId('open-export').click();
     await print(page, 'أحمد');
     await expect(page.getByTestId('export-hint')).toHaveText('تم تصدير PDF');

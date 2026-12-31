@@ -468,6 +468,7 @@ public class MaktubaPlugin extends Plugin {
         answer.put("pending", prefs.getBoolean(CopyJob.PENDING, false));
         answer.put("problem", prefs.getString(CopyJob.PROBLEM, ""));
         answer.put("last", prefs.getLong(CopyJob.LAST, 0));
+        answer.put("name", prefs.getString(CopyJob.NAME, ""));
         answer.put("note", prefs.getBoolean(CopyJob.NOTE, false));
         answer.put("moved", prefs.getBoolean(CopyJob.MOVED, false));
         return answer;
@@ -521,6 +522,8 @@ public class MaktubaPlugin extends Plugin {
             call.reject("The folder cannot be kept", KeyVault.FAILED);
             return;
         }
+        // Asked once, here: the folder's app may be slow, and the name is only shown.
+        String name = CopyJob.Tree.nameOf(getContext(), tree);
         synchronized (CopyJob.class) {
             SharedPreferences prefs = CopyJob.prefs(getContext());
             String old = prefs.getString(CopyJob.TREE, null);
@@ -531,6 +534,8 @@ public class MaktubaPlugin extends Plugin {
                 edit.remove(CopyJob.FILE).remove(CopyJob.OURS).remove(CopyJob.SIZE).remove(CopyJob.LAST);
                 edit.remove(CopyJob.NOTE).remove(CopyJob.MOVED);
             }
+            if (name == null || name.isEmpty()) edit.remove(CopyJob.NAME);
+            else edit.putString(CopyJob.NAME, name);
             edit.putString(CopyJob.TREE, tree.toString()).putBoolean(CopyJob.ASKED, true).remove(CopyJob.PROBLEM).commit();
         }
         call.resolve(copyAnswer(CopyJob.prefs(getContext())));

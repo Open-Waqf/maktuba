@@ -82,12 +82,15 @@ After each save, the record file is copied as it is, encrypted, into the folder 
   (JobScheduler, 15 minutes later at the earliest, then waits that start at 30 minutes and double). It runs with no screen and no key, also when the app is closed, and is cancelled when the copy is written.
   It needs no permission, so it does not survive a phone restart: the app tries again when it is next opened.
 - **When it fails.** After a failed try and a second one two seconds later, the home screen says so, with the day of
-  the last copy, "Try again" and "Send the file". When the folder is gone or the right on it was taken away, it asks
+  the last copy, "Try again" and "Send a backup of my record". When the folder is gone or the right on it was taken away, it asks
   for a folder.
-- **What Android remembers** (preferences `copy`, in no backup): the folder, the record id, the name of our copy, its
+- **What Android remembers** (preferences `copy`, in no backup): the folder, its name as its app gave it (only shown), the record id, the name of our copy, its
   size, the moment of the last copy, whether a change still waits, the last problem, whether the question was asked,
   whether this install wrote a copy, whether it brought the record back, whether another phone continues the record,
   and one note to show once. The right on a folder does not survive a new install.
+- **Another folder.** Chosen in the settings. The right on the old folder is given back, what is in it stays, and the
+  first copy in the new folder is written at once. Nothing in the new folder was written by this install, so the
+  rules above apply as for a first folder.
 - The app cannot check a copy by reading it back: a folder in the cloud reports a size of 0 while it is still sending.
 
 ## Bringing a record back
