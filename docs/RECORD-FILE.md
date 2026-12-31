@@ -44,6 +44,28 @@ Android writes it as `<name>.new`, forces it to the disk, then puts it in place 
 (`SafeFile.java`). The app says "saved" only after that. If the app is killed at any moment, the file is the old one or
 the new one, whole. Saves wait their turn, so two at the same moment cannot lose one.
 
+## The copy outside the phone
+
+After each save, the record file is copied as it is, encrypted, into the folder the owner chose
+(`CopyJob.java`, `FolderCopy.java`). The save does not wait for the copy.
+
+- **Name.** `maktuba-<record id>.mkt`. The new copy is written as `<name>.new`, the copy before it becomes
+  `<name>.old`, then the new one takes the name. Killed at any moment, a whole copy is still in the folder, under the
+  name or as `.old`.
+- **Never over someone else's copy.** Only a file this install wrote itself is replaced. A file that already has the
+  name when the folder is chosen (an earlier install, for example) may hold more than the phone does: it keeps its
+  name, and ours is written as `maktuba-<record id>-2.mkt`. The same happens when the record on the phone is shorter
+  than its last copy. The copy of another record has another name and is never touched. The owner is told once.
+- **Second chance.** Each copy first plans a job with Android (JobScheduler, about 15 minutes later, then with longer
+  waits). It runs with no screen and no key, also when the app is closed, and is cancelled when the copy is written.
+  It needs no permission, so it does not survive a phone restart: the app tries again when it is next opened.
+- **When it fails.** After a failed try and a second one two seconds later, the home screen says so, with the day of
+  the last copy, "Try again" and "Send the file". When the folder is gone or the right on it was taken away, it asks
+  for a folder.
+- **What Android remembers** (preferences `copy`, in no backup): the folder, the name of our copy, its size, the day of
+  the last copy, and whether a change still waits. The right on a folder does not survive a new install.
+- The app cannot check a copy by reading it back: a folder in the cloud reports a size of 0 while it is still sending.
+
 ## The key
 
 The key is made at the first save. It is kept in `local.json`, next to the record folder and outside what Android's

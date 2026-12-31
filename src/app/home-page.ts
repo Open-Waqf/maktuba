@@ -15,6 +15,7 @@ import {
     settledOf,
 } from '../lib/record';
 import {isolate, moneyText, unreadSentence} from '../lib/sentences';
+import type {CopyState} from './native';
 import type {Health, KeyStatus} from './record-store';
 import {
     type Add,
@@ -113,8 +114,38 @@ export class HomePage extends LocalizedElement {
                 font-size: var(--size-s);
                 text-align: start;
             }
-            .export + .export {
+            .export + .export,
+            .copy + .export {
                 margin-top: 8px;
+            }
+            .export u {
+                font-weight: 700;
+            }
+            .copy {
+                margin: 0 0 8px;
+                padding: 10px 12px;
+                border-radius: var(--round-m);
+                background: var(--danger-bg);
+                color: var(--danger);
+                font-size: var(--size-s);
+            }
+            .copy.note {
+                background: var(--soft);
+                color: var(--text);
+            }
+            .copy p {
+                margin: 0 0 8px;
+            }
+            .copy .two {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+            .copy .btn {
+                min-height: 44px;
+                padding: 8px 10px;
+                border-color: currentColor;
+                color: inherit;
             }
             .gear {
                 position: relative;
@@ -165,6 +196,10 @@ export class HomePage extends LocalizedElement {
     @property({attribute: false}) health: Health = {problem: null, unread: 0};
     @property({attribute: false}) keyStatus: KeyStatus = {made: false, checked: null, secure: true};
     @property({attribute: false}) saved: Saved = null;
+    /** The copy outside the phone. Null where there is none to speak of (a browser). */
+    @property({attribute: false}) copy: CopyState | null = null;
+    /** A copy is being tried. */
+    @property({type: Boolean}) copying = false;
     /** The list of settled people is unfolded. Kept above, so it survives a visit to a person. */
     @property({type: Boolean}) unfolded = false;
     @query('dialog') private sheet!: HTMLDialogElement;
@@ -244,6 +279,59 @@ export class HomePage extends LocalizedElement {
             <span>${text}</span>
             <span class="flip">${forwardIcon}</span>
         </button>`;
+    }
+
+    /** What the owner must know about the copy outside the phone. Nothing when it is written as it should. */
+    private copyLines() {
+        const {copy} = this;
+        if (!copy) return nothing;
+        const note = copy.note
+            ? html`<div class="copy note" role="status" id="copy-other" data-testid="copy-other">
+                  <p>${t('copy.other')}</p>
+                  <button class="btn ghost" id="copy-ok" data-testid="copy-ok" @click=${() => this.tell('mk-copy-noted')}>
+                      ${t('copy.ok')}
+                  </button>
+              </div>`
+            : nothing;
+        if (!copy.folder)
+            return html`<button class="export" id="copy-none" data-testid="copy-none" @click=${() => this.tell('mk-folder')}>
+                <span>${t('copy.none')} <u>${t('copy.choose')}</u></span>
+                <span class="flip">${forwardIcon}</span>
+            </button>`;
+        if (!copy.problem) return note;
+        const gone = copy.problem === 'gone';
+        return html`<div class="copy" role="alert" id="copy-problem" data-testid="copy-problem">
+                <p>
+                    ${t(gone ? 'copy.gone' : 'copy.failed')}
+                    ${copy.last ? t('copy.last', {day: dayText(copy.last, getLocale())}) : nothing}
+                </p>
+                <div class="two">
+                    ${
+                        gone
+                            ? html`<button
+                                  class="btn ghost"
+                                  id="copy-choose"
+                                  data-testid="copy-choose"
+                                  @click=${() => this.tell('mk-folder')}
+                              >
+                                  ${t('copy.choose')}
+                              </button>`
+                            : html`<button
+                                  class="btn ghost"
+                                  id="copy-retry"
+                                  data-testid="copy-retry"
+                                  ?disabled=${this.copying}
+                                  @click=${() => this.tell('mk-copy-retry')}
+                              >
+                                  ${t('copy.retry')}
+                              </button>`
+                    }
+                    <button class="btn ghost" id="copy-send" data-testid="copy-send" @click=${() => this.tell('mk-copy-send')}>
+                        ${t('copy.send')}
+                    </button>
+                </div>
+            </div>
+            ${note}`;
     }
 
     /** Until the owner has proved to hold the printed key. */
@@ -345,7 +433,7 @@ export class HomePage extends LocalizedElement {
                                     </p>`
                                   : nothing
                           }
-                          ${this.keyLine()} ${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
+                          ${this.copyLines()} ${this.keyLine()} ${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
                 }
             </div>
             ${savedLine(this.saved, (entry) => this.tell('mk-correct', entry))}

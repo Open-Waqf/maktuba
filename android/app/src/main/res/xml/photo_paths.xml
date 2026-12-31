@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only this folder of the app's cache can be lent, and only for the time of one photo. -->
+<!-- Only these two folders of the app's cache can be lent: the photo of the printed key, for the time
+     of one photo, and a copy of the encrypted record that the owner sends by hand. -->
 <paths>
     <cache-path name="photo" path="photo/" />
+    <cache-path name="send" path="send/" />
 </paths>

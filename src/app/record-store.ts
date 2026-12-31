@@ -26,7 +26,7 @@ import {
     seal,
     toBase64,
 } from '../lib/record-file';
-import {about, disk, type Found, type Locked, vault} from './native';
+import {about, type CopyState, copies, disk, type Found, type Locked, vault} from './native';
 
 /** What only this phone knows: who it is, which record is its own, and the key. */
 interface Local {
@@ -228,7 +228,51 @@ async function write(adding: (written: readonly Change[]) => readonly Change[]):
     now.head = {...head, blocks: blocks.length};
     now.blocks = blocks;
     now.changes = [...now.changes, ...added];
+    // The copy outside the phone follows. The save does not wait for it: it can take seconds.
+    void copyOut();
     return now.changes;
+}
+
+/** Called with what to show about the copy, each time a copy was tried. */
+let watching: (state: CopyState | null) => void = () => {};
+
+export function onCopy(watch: (state: CopyState | null) => void): void {
+    watching = watch;
+}
+
+const told = (state: CopyState | null): CopyState | null => {
+    watching(state);
+    return state;
+};
+
+export const copyState = (): Promise<CopyState | null> => copies.state();
+
+/** The name of this phone's record file, when there is one on the disk. */
+async function recordName(): Promise<string | null> {
+    const {local, head} = await opened();
+    return local && head ? local.record + EXT : null;
+}
+
+/** Writes the copy of the record into the chosen folder. Never throws: the screens show what happened. */
+export async function copyOut(): Promise<CopyState | null> {
+    const name = await recordName().catch(() => null);
+    const state = await copies.state();
+    return name && state?.folder ? told(await copies.now(name)) : state;
+}
+
+/** The owner chooses the folder of the copy, and the first copy is written there. */
+export async function chooseFolder(): Promise<CopyState | null | 'stopped' | 'failed'> {
+    const got = await copies.choose();
+    return typeof got === 'string' ? got : told(await copyOut());
+}
+
+export const markCopy = async (what: {asked?: boolean; noted?: boolean}): Promise<CopyState | null> =>
+    told(await copies.mark(what));
+
+/** Opens the share menu with the encrypted record, for the owner to put it somewhere by hand. */
+export async function sendRecord(): Promise<boolean> {
+    const name = await recordName().catch(() => null);
+    return name ? copies.send(name) : false;
 }
 
 /** The key to show and print. Null when there is none and none can be made. */

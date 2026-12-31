@@ -18,8 +18,15 @@ Maktuba is being built. This page describes what the current version does, and g
   deleted at once. It is not sent anywhere.
 - **The list of recent apps** shows no picture of the record. On Android 12 and older this also blocks screenshots
   inside the app.
-- **Not finished.** The copy outside the phone and the way back from it are not built yet. Only the test app (Maktuba
-  Dev) saves: use invented data only. Any other build refuses to save entries.
+- **The copy outside the phone.** You choose a folder once, in Android's own folder screen, for example in Google
+  Drive. After each change the app writes the same encrypted file there. That folder is the only place outside its own
+  storage the app can write to. The app has no internet access: the app of the folder (Drive, for example) sends the
+  copy, and whoever runs that service then holds an encrypted file that only your key opens. The copy before the last
+  one is kept beside it. You can say "Not now": the app then keeps a line on the home screen.
+- **"Send the file"** is offered when the copy cannot be written. It opens your phone's own share menu with the
+  encrypted file, and you choose where it goes.
+- **Not finished.** The way back from a copy is not built yet. Only the test app (Maktuba Dev) saves: use invented
+  data only. Any other build refuses to save entries.
 - **Phone numbers** are typed by you. The app does not read your contacts, and never calls: the phone button opens
   your phone's own dialler with the number, and you decide.
 - **A statement** is sent only by you: the app shows the text, then opens your phone's own share menu, where you choose

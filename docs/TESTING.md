@@ -100,6 +100,18 @@ throwaway build made only for this.
 - Not tested: a fingerprint on Android 8 to 10, and face unlock. A weak face unlock passes the prompt but does not
   open the key on these versions: the app then stays on its closed screen.
 
+## The copy in a folder
+
+- `FolderCopyTest.java`: stopped at each step of a copy, a whole copy is still in the folder and the next run puts
+  things right; a folder that refuses changes nothing; the copy of another record, and a copy of this record that this
+  install did not write, are never touched.
+- `tests/e2e/copy.spec.ts`: the question once after the first saved entry, "Not now" and the Back button, a folder
+  screen closed or missing, every change copied, a failed copy (the entry is saved, the copy before is untouched, the
+  next opening tries again), a folder that is gone, another copy in the folder said once, the app killed while copying,
+  a folder that never answers, time in the folder screen does not lock.
+- The fake bridge has no real folder. Android's folder screen, Google Drive, and the job that runs with the app closed
+  are seen on a phone only.
+
 ## Phone flows and the fingerprint
 
 From the second flow on, the phone asks for the fingerprint or the screen lock at each restart of the app: five times
@@ -126,3 +138,17 @@ in a full run. Touch the sensor when it asks. The flows wait one minute for it.
 - Not tested on the phone: the release build of the reader, a photo of a sheet on paper, and the larger reading size
   (a photo a little over 4000 wide is now read about 2000 wide and no longer about 1000; only the Android unit test
   shows it).
+
+## Seen on the phone (31 December 2026, Moto G75 5G, Android 16): the copy in a folder
+
+- After the first entry the question came. A folder in Google Drive was chosen in Android's folder screen.
+- After each entry, the file in Drive was the record on the phone, byte for byte (same SHA-256, the phone read over
+  adb, Drive read from a computer). The copy before it was there as `.old`. Two files left in the folder by an earlier
+  test were not touched.
+- In airplane mode the copy did not fail: Drive took the file on the phone and sent it later by itself.
+- With a throwaway build whose copy could be made to fail: the red line came with "Try again" and "Send the file",
+  the share menu opened with the file, and Android had the job planned about 15 minutes ahead. With the failure
+  switched off and the app's process closed, the job was run by hand (`cmd jobscheduler run`): the copy was written,
+  the same as the record, and nothing was left waiting.
+- Not tested on the phone: the job at the moment Android chooses by itself, a folder deleted in Drive, a folder that
+  already holds a copy of the same record, a folder app other than Drive, the release build, Android 8 to 15.

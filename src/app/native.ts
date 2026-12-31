@@ -1,6 +1,7 @@
 // native.ts: the Android app's own behaviour. In a browser (tests, `npm run dev`) none of this runs.
 import {App} from '@capacitor/app';
 import {Capacitor, registerPlugin, SystemBars, SystemBarsStyle} from '@capacitor/core';
+import {toDay} from '../lib/day';
 import type {Theme} from '../lib/theme';
 
 /** What is on the disk: this phone's own file, the names of the records, and one record in base64. */
@@ -14,6 +15,32 @@ export interface Found {
 export interface Locked {
     readonly data: string;
     readonly iv: string;
+}
+
+/** The copy outside the phone, as Android tells it (CopyJob.java). */
+interface CopyAnswer {
+    folder: boolean;
+    asked: boolean;
+    pending: boolean;
+    problem: string;
+    last: number;
+    note: boolean;
+}
+
+/** What the screens show about the copy of the record outside the phone. */
+export interface CopyState {
+    /** A folder was chosen. */
+    readonly folder: boolean;
+    /** The owner answered the question about the folder, with a folder or with "Not now". */
+    readonly asked: boolean;
+    /** A change is not in the folder yet. */
+    readonly pending: boolean;
+    /** The last try did not work: the folder refused, or the folder is no longer there. */
+    readonly problem: 'failed' | 'gone' | null;
+    /** The day of the last copy written. */
+    readonly last: string | null;
+    /** The folder holds another copy, left as it is, and the owner has not been told yet. */
+    readonly note: boolean;
 }
 
 /** The Android side: MaktubaPlugin.java. */
@@ -30,6 +57,11 @@ interface MaktubaPlugin {
     keyLock(options: {secret: string; title: string}): Promise<Locked>;
     keyOpen(options: Locked & {title: string}): Promise<{secret: string}>;
     keyPhoto(): Promise<{text: string}>;
+    copyState(): Promise<Partial<CopyAnswer>>;
+    copyMark(options: {asked?: boolean; noted?: boolean}): Promise<Partial<CopyAnswer>>;
+    copyFolder(): Promise<Partial<CopyAnswer>>;
+    copyNow(options: {name: string}): Promise<Partial<CopyAnswer>>;
+    recordSend(options: {name: string}): Promise<void>;
     about(): Promise<{testBuild: boolean; currency: string}>;
 }
 const Maktuba = registerPlugin<MaktubaPlugin>('Maktuba');
@@ -192,6 +224,53 @@ export async function photoOfKey(): Promise<{text: string} | 'none' | 'stopped' 
         },
     );
 }
+
+/** In a browser there is no folder to choose, and nothing to say about it. */
+const NO_COPY = null;
+
+const copyOf = (got: Partial<CopyAnswer>): CopyState => ({
+    folder: got.folder === true,
+    asked: got.asked === true,
+    pending: got.pending === true,
+    problem: got.problem === 'failed' || got.problem === 'gone' ? got.problem : null,
+    last: got.last ? toDay(new Date(got.last)) : null,
+    note: got.note === true,
+});
+
+/**
+ * The copy of the record in a folder the owner chose once, for example in Google Drive. Android writes
+ * the encrypted file there as it is. The app of the folder sends it on: Maktuba has no internet access.
+ */
+export const copies = {
+    async state(): Promise<CopyState | null> {
+        if (!isNative()) return NO_COPY;
+        return Maktuba.copyState().then(copyOf, () => NO_COPY);
+    },
+    /** Opens Android's folder screen. "stopped": no folder was chosen. "failed": the phone has no such screen. */
+    async choose(): Promise<CopyState | 'stopped' | 'failed'> {
+        if (!isNative()) return 'failed';
+        sentOut = true;
+        return Maktuba.copyFolder().then(copyOf, (e: unknown) =>
+            (e as {code?: string} | null)?.code === 'cancelled' ? 'stopped' : 'failed',
+        );
+    },
+    /** The owner said "Not now", or read that the folder holds another copy. */
+    async mark(what: {asked?: boolean; noted?: boolean}): Promise<CopyState | null> {
+        if (!isNative()) return NO_COPY;
+        return Maktuba.copyMark(what).then(copyOf, () => NO_COPY);
+    },
+    /** Writes the copy of this record file now. Answers when it is over, with what to show. */
+    async now(name: string): Promise<CopyState | null> {
+        if (!isNative()) return NO_COPY;
+        return Maktuba.copyNow({name}).then(copyOf, () => copies.state());
+    },
+    /** Opens the share menu with the encrypted record file. False when it could not. */
+    async send(name: string): Promise<boolean> {
+        if (!isNative()) return false;
+        sentOut = true;
+        return worked(Maktuba.recordSend({name}));
+    },
+};
 
 const BROWSER = {local: 'maktuba.local', record: 'maktuba.record'};
 

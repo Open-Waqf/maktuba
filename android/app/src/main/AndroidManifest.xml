@@ -26,8 +26,16 @@
             </intent-filter>
         </activity>
 
+        <!-- The second chance of the copy outside the phone: Android runs it later, when a copy could not
+             be written or the app was closed first. Only Android itself can start it. -->
+        <service
+            android:name=".CopyJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Lends the phone's camera app one private file to write the photo of the printed key into.
-             The app reads it and deletes it at once. No camera permission is needed for that. -->
+             The app reads it and deletes it at once. No camera permission is needed for that.
+             Also lends the encrypted record to the app the owner chooses in "Send the file". -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.photo"

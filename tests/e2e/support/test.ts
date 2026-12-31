@@ -138,8 +138,11 @@ type Typed = {
     settles?: string;
 };
 
-/** Writes an entry from the home screen, the way a person does. The name is new or known. */
-export async function write(page: Page, name: string, e: Typed) {
+/**
+ * Writes an entry from the home screen, the way a person does. The name is new or known.
+ * `then` is what the save is followed by.
+ */
+export async function write(page: Page, name: string, e: Typed, then: 'saved' | 'copy-ask' = 'saved') {
     await page.getByTestId('add').click();
     await page.getByTestId('who-search').fill(name);
     const known = page.getByTestId('person').filter({hasText: name});
@@ -155,5 +158,6 @@ export async function write(page: Page, name: string, e: Typed) {
     if (e.purpose) await page.getByTestId(`purpose-${e.purpose}`).check();
     if (e.settles) await page.getByTestId('settles').fill(e.settles);
     await page.getByTestId('save').click();
-    await expect(page.getByTestId('saved')).toBeVisible();
+    // On a phone where no folder was chosen yet, the first save is followed by the question about the copy.
+    await expect(page.getByTestId(then)).toBeVisible();
 }

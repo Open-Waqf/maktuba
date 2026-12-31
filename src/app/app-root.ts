@@ -3,6 +3,8 @@ import {customElement, query, state} from 'lit/decorators.js';
 import {t} from '../lib/i18n';
 import {decimalsOf} from '../lib/money/currencies';
 import {type Change, type Person, settleDoubts, view} from '../lib/record';
+import type {CopyPage} from './copy-page';
+import './copy-page';
 import type {EntryPage} from './entry-page';
 import './entry-page';
 import type {Export, ExportPage, ExportState} from './export-page';
@@ -16,7 +18,7 @@ import './key-page';
 import './lock-page';
 import type {Movement} from '../lib/money/entry';
 import type {Balance} from '../lib/money/ledger';
-import {about, onAway, onBackButton, photoOfKey, printPage} from './native';
+import {about, type CopyState, onAway, onBackButton, photoOfKey, printPage} from './native';
 import type {PersonForm} from './person-form';
 import './person-form';
 import type {PersonPage} from './person-page';
@@ -29,6 +31,9 @@ import type {TotalsPage} from './totals-page';
 import './totals-page';
 import {
     checkKey,
+    chooseFolder,
+    copyOut,
+    copyState,
     type Gate,
     gate,
     type Health,
@@ -36,7 +41,10 @@ import {
     type KeyStatus,
     keyStatus,
     load,
+    markCopy,
+    onCopy,
     save,
+    sendRecord,
     shownKey,
     type Typed,
     unlock,
@@ -53,8 +61,8 @@ const OPENING_MS = 3000;
 /** Away for this long, the record is covered until the phone sees the fingerprint or the screen lock again. */
 const AWAY_MS = 60_000;
 
-/** A screen about the key, over home. */
-type Panel = 'settings' | 'key' | 'sheet' | 'check';
+/** A screen about the key or the copy, over home. */
+type Panel = 'settings' | 'key' | 'sheet' | 'check' | 'copy';
 
 /** The entry being written: with this person or none yet, correcting one, or closing a balance. */
 interface Writing {
@@ -102,6 +110,12 @@ export class AppRoot extends LocalizedElement {
     /** Why the photo of the printed key taken last did not check it. */
     @state() private photo: 'none' | 'other' | 'failed' | 'not_saved' | null = null;
     private shooting = false;
+    /** The copy outside the phone. Null where there is none to speak of (a browser). */
+    @state() private copy: CopyState | null = null;
+    /** The folder screen is open, or a copy is being tried. */
+    @state() private copying = false;
+    /** The phone could not open its folder screen. */
+    @state() private noFolderScreen = false;
     /** What is wrong with the record file, if anything. */
     @state() private health: Health = {problem: null, unread: 0};
     /** The id of the person whose page is open. */
@@ -135,11 +149,15 @@ export class AppRoot extends LocalizedElement {
     @query('mk-export') private exporter!: ExportPage | null;
     @query('mk-totals') private totals!: TotalsPage | null;
     @query('mk-statement') private statement!: StatementPage | null;
-    @query('mk-settings, mk-key, mk-key-sheet, mk-key-check')
-    private keyScreen!: SettingsPage | KeyPage | KeySheet | KeyCheck | null;
+    @query('mk-settings, mk-key, mk-key-sheet, mk-key-check, mk-copy')
+    private keyScreen!: SettingsPage | KeyPage | KeySheet | KeyCheck | CopyPage | null;
 
     connectedCallback(): void {
         super.connectedCallback();
+        // A copy written after a save, which nobody waits for.
+        onCopy((copy) => {
+            this.copy = copy;
+        });
         void this.start();
     }
 
@@ -162,6 +180,51 @@ export class AppRoot extends LocalizedElement {
         this.keyStatus = await keyStatus();
         this.ready = true;
         this.gate = 'open';
+        void this.lookAtCopy();
+    }
+
+    /** What Android knows about the copy. A change that never reached the folder is tried again. */
+    private async lookAtCopy() {
+        this.copy = await copyState();
+        if (this.copy?.folder && this.copy.pending && !this.copying) await this.tryCopy();
+    }
+
+    private async tryCopy() {
+        this.copying = true;
+        try {
+            this.copy = await copyOut();
+        } finally {
+            this.copying = false;
+        }
+    }
+
+    /** Opens Android's folder screen. The first copy is written as soon as a folder is chosen. */
+    private async folder() {
+        if (this.copying) return;
+        this.copying = true;
+        this.noFolderScreen = false;
+        try {
+            const got = await chooseFolder();
+            if (got === 'stopped') return;
+            if (got === 'failed') {
+                this.noFolderScreen = true;
+                if (this.panel.at(-1) !== 'copy') {
+                    this.remember();
+                    this.panel = ['copy'];
+                }
+                return;
+            }
+            this.copy = got;
+            if (this.panel.at(-1) === 'copy') this.closePanel();
+        } finally {
+            this.copying = false;
+        }
+    }
+
+    /** "Not now": the question is not asked again, and home keeps a line. */
+    private async notNow() {
+        this.closePanel();
+        this.copy = await markCopy({asked: true});
     }
 
     /** Asks the phone for the fingerprint or the screen lock. The lock screen stays when it is refused. */
@@ -206,6 +269,7 @@ export class AppRoot extends LocalizedElement {
         this.typed = null;
         this.sheetFailed = false;
         this.photo = null;
+        this.noFolderScreen = false;
         if (!this.panel.length) {
             this.secret = null;
             void this.scrollBack();
@@ -267,7 +331,11 @@ export class AppRoot extends LocalizedElement {
             () => {
                 if (this.gate === 'locked') void this.pass();
                 // A screen lock set or removed while away shows at once.
-                else if (this.ready) void keyStatus().then((status) => (this.keyStatus = status));
+                else if (this.ready) {
+                    void keyStatus().then((status) => (this.keyStatus = status));
+                    // Android may have written the copy while the app was away.
+                    void this.lookAtCopy();
+                }
             },
         );
         // Android Back: one step back, and out of the app from the home screen.
@@ -342,6 +410,11 @@ export class AppRoot extends LocalizedElement {
         const entry = e.detail.find((c) => c.type === 'movement');
         const forgiven = e.detail.some((c) => c.type === 'forgiveness');
         this.say(entry ? {entry} : forgiven ? 'forgiven' : 'cancelled');
+        // Now there is something to lose: the question about the copy, once.
+        if (this.copy && !this.copy.asked && !this.copy.folder) {
+            this.remember();
+            this.panel = ['copy'];
+        }
     }
 
     /** From the person page: the question is already closed, and the page stays. */
@@ -426,6 +499,13 @@ export class AppRoot extends LocalizedElement {
         const {writing, record, saved, secret} = this;
         const person = this.opened && record.people.get(this.opened);
         const panel = this.panel.at(-1);
+        if (panel === 'copy')
+            return html`<mk-copy
+                .failed=${this.noFolderScreen}
+                .busy=${this.copying}
+                @mk-folder=${this.folder}
+                @mk-close=${this.notNow}
+            ></mk-copy>`;
         if (panel === 'check')
             return html`<mk-key-check
                 .result=${this.typed}
@@ -555,8 +635,16 @@ export class AppRoot extends LocalizedElement {
             .record=${record}
             .health=${this.health}
             .keyStatus=${this.keyStatus}
+            .copy=${this.copy}
+            .copying=${this.copying}
             .saved=${saved}
             .unfolded=${this.unfolded}
+            @mk-folder=${this.folder}
+            @mk-copy-retry=${this.tryCopy}
+            @mk-copy-send=${() => void sendRecord()}
+            @mk-copy-noted=${async () => {
+                this.copy = await markCopy({noted: true});
+            }}
             @mk-fold=${() => {
                 this.unfolded = !this.unfolded;
             }}

@@ -30,6 +30,11 @@ const METHODS: Record<string, string[]> = {
         'keyLock',
         'keyOpen',
         'keyPhoto',
+        'copyState',
+        'copyMark',
+        'copyFolder',
+        'copyNow',
+        'recordSend',
     ],
 };
 
@@ -115,6 +120,59 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                         if (code) throw Object.assign(new Error('No photo'), {code});
                         return {text: photo};
                     }
+                    // The copy outside the fake phone. Unless a test says "fake.copy" is "new", a folder was
+                    // chosen long ago and works. "fake.folder" says how the folder behaves from now on:
+                    // "cancel" (the owner closes the folder screen), "none" (the phone has no such screen),
+                    // "fails" (the folder refuses), "gone" (it was deleted), "other" (it holds another copy).
+                    // The folder itself is "maktuba.folder": the copy, as it was written.
+                    if (method.startsWith('copy')) {
+                        const fresh = localStorage.getItem('fake.copy') === 'new';
+                        const copy = JSON.parse(localStorage.getItem('maktuba.copy') ?? 'null') ?? {
+                            folder: !fresh,
+                            asked: !fresh,
+                            pending: false,
+                            problem: '',
+                            last: 0,
+                            note: false,
+                        };
+                        const keep = () => localStorage.setItem('maktuba.copy', JSON.stringify(copy));
+                        const folder = localStorage.getItem('fake.folder');
+                        if (method === 'copyMark') {
+                            if (options.asked) copy.asked = true;
+                            if (options.noted) copy.note = false;
+                        }
+                        if (method === 'copyFolder') {
+                            if (folder === 'cancel' || folder === 'none')
+                                throw Object.assign(new Error('No folder'), {
+                                    code: folder === 'none' ? 'failed' : 'cancelled',
+                                });
+                            Object.assign(copy, {folder: true, asked: true, problem: ''});
+                        }
+                        if (method === 'copyNow' && copy.folder) {
+                            copy.pending = true;
+                            keep();
+                            if (kill === 'while copying') await dead();
+                            if (localStorage.getItem('fake.slow'))
+                                await new Promise((r) => setTimeout(r, 300));
+                            if (folder === 'fails' || folder === 'gone')
+                                copy.problem = folder === 'gone' ? 'gone' : 'failed';
+                            else {
+                                const record = JSON.parse(localStorage.getItem('maktuba.record') ?? 'null');
+                                if (folder === 'other' && !localStorage.getItem('maktuba.folder'))
+                                    copy.note = true;
+                                localStorage.setItem(
+                                    'maktuba.folder',
+                                    JSON.stringify({name: `maktuba-${options.name}`, data: record?.data}),
+                                );
+                                Object.assign(copy, {pending: false, problem: '', last: Date.now()});
+                            }
+                        }
+                        // Only looking changes nothing: a test may still say what kind of phone this is.
+                        if (method !== 'copyState') keep();
+                        return copy;
+                    }
+                    if (method === 'recordSend' && localStorage.getItem('fake.send') === 'fails')
+                        throw new Error('The share menu did not open');
                     if (method === 'about') return {testBuild: true, currency: 'MAD', ...phone};
                     if (method === 'print') {
                         if (phone.print === 'fails') throw new Error('The print screen did not open');

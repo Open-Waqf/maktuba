@@ -1,0 +1,271 @@
+package org.openwaqf.maktuba;
+
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
+import android.content.ComponentName;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.UriPermission;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.provider.DocumentsContract.Document;
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The copy of the record outside the phone. The app writes it after each change. When that fails, or
+ * the app is closed first, Android runs this job later for a second chance, with no screen and no key:
+ * the record file is copied as it is, encrypted.
+ *
+ * What is remembered is in the preferences "copy", which are in no backup: the right on a folder does
+ * not survive a new install, so the folder must be chosen again there.
+ */
+public class CopyJob extends JobService {
+
+    static final String DONE = "done";
+    /** No folder was chosen, or there is no record yet. */
+    static final String NONE = "none";
+    /** The folder was deleted, or the right on it was taken away. */
+    static final String GONE = "gone";
+    static final String FAILED = "failed";
+
+    static final String TREE = "tree";
+    /** The name of our copy in the folder. */
+    static final String FILE = "file";
+    /** The name of the record file on the phone. */
+    static final String RECORD = "record";
+    /** The owner answered the question about the folder, with a folder or with "Not now". */
+    static final String ASKED = "asked";
+    /** A change is not in the folder yet. */
+    static final String PENDING = "pending";
+    /** How the last try ended, when it did not work: FAILED or GONE. */
+    static final String PROBLEM = "problem";
+    /** When the last copy was written, in milliseconds. */
+    static final String LAST = "last";
+    /** How many bytes the last copy had. A record only grows. */
+    static final String SIZE = "size";
+    /** The folder holds another copy, and the owner has not been told yet. */
+    static final String NOTE = "note";
+
+    private static final int JOB = 1;
+    private static final long LATER_MS = 15 * 60_000L;
+    private static final long AGAIN_MS = 30 * 60_000L;
+    private static final int RW = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+
+    static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences("copy", Context.MODE_PRIVATE);
+    }
+
+    /**
+     * Copies the record now. One at a time, for the app and the job alike. The job is planned first, so
+     * a change still gets its copy when Android kills the app in the middle.
+     */
+    static synchronized String run(Context context) {
+        SharedPreferences prefs = prefs(context);
+        String tree = prefs.getString(TREE, null);
+        String record = prefs.getString(RECORD, null);
+        if (tree == null || !MaktubaPlugin.isRecordName(record)) return NONE;
+        prefs.edit().putBoolean(PENDING, true).commit();
+        plan(context);
+        String result = FAILED;
+        long size = 0;
+        try {
+            byte[] bytes = SafeFile.read(new File(new File(context.getFilesDir(), "record"), record));
+            if (bytes == null) result = NONE;
+            else {
+                Tree folder = Tree.open(context, Uri.parse(tree));
+                if (folder == null) result = GONE;
+                else {
+                    String file = prefs.getString(FILE, null);
+                    // A record shorter than its last copy is not the one that was copied (it came back from
+                    // an older backup, for example). The longer copy stays, and this one gets a name of its own.
+                    if (bytes.length < prefs.getLong(SIZE, 0)) file = null;
+                    if (file == null) {
+                        List<String> names = folder.names();
+                        file = FolderCopy.freeName(names, record);
+                        // Kept before the first write: a copy written and then forgotten would look
+                        // like someone else's the next time.
+                        boolean note = FolderCopy.others(names, file);
+                        prefs.edit().putString(FILE, file).putBoolean(NOTE, note).commit();
+                    }
+                    FolderCopy.put(folder, file, bytes);
+                    size = bytes.length;
+                    result = DONE;
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            // The folder refused: no network for a folder that needs it, no room, a provider that is updating.
+        }
+        SharedPreferences.Editor edit = prefs.edit();
+        if (result.equals(DONE)) edit.putLong(LAST, System.currentTimeMillis()).putLong(SIZE, size);
+        if (result.equals(FAILED) || result.equals(GONE)) edit.putString(PROBLEM, result);
+        else edit.remove(PROBLEM).putBoolean(PENDING, false);
+        edit.commit();
+        // A folder that is gone comes back only when the owner chooses one: no use trying alone.
+        if (!result.equals(FAILED)) scheduler(context).cancel(JOB);
+        return result;
+    }
+
+    private static JobScheduler scheduler(Context context) {
+        return context.getSystemService(JobScheduler.class);
+    }
+
+    /** Asks Android to run the job later. It is not kept over a phone restart: that would need a permission. */
+    private static void plan(Context context) {
+        try {
+            scheduler(context).schedule(
+                new JobInfo.Builder(JOB, new ComponentName(context, CopyJob.class))
+                    .setMinimumLatency(LATER_MS)
+                    .setBackoffCriteria(AGAIN_MS, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                    .build()
+            );
+        } catch (RuntimeException e) {
+            // No second chance on this phone. The app tries again when it is opened.
+        }
+    }
+
+    @Override
+    public boolean onStartJob(JobParameters params) {
+        new Thread(() -> {
+            boolean again = prefs(this).getBoolean(PENDING, false) && run(this).equals(FAILED);
+            jobFinished(params, again);
+        })
+            .start();
+        return true;
+    }
+
+    @Override
+    public boolean onStopJob(JobParameters params) {
+        return prefs(this).getBoolean(PENDING, false);
+    }
+
+    /** The chosen folder, through Android's document system. Any app that offers folders can be behind it. */
+    static final class Tree implements FolderCopy.Folder {
+
+        private final ContentResolver resolver;
+        private final Uri tree;
+        private final Uri folder;
+
+        private Tree(ContentResolver resolver, Uri tree) {
+            this.resolver = resolver;
+            this.tree = tree;
+            this.folder = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+        }
+
+        /** Null when the app may no longer write there, or the folder is not there any more. */
+        static Tree open(Context context, Uri tree) {
+            ContentResolver resolver = context.getContentResolver();
+            boolean allowed = false;
+            for (UriPermission right : resolver.getPersistedUriPermissions()) {
+                if (right.getUri().equals(tree) && right.isWritePermission()) allowed = true;
+            }
+            if (!allowed) return null;
+            Tree found = new Tree(resolver, tree);
+            try (Cursor c = resolver.query(found.folder, new String[] { Document.COLUMN_DOCUMENT_ID }, null, null, null)) {
+                return c != null && c.moveToFirst() ? found : null;
+            } catch (SecurityException | IllegalArgumentException e) {
+                return null;
+            } catch (RuntimeException e) {
+                // The folder's app did not answer. That says nothing about the folder: try as usual.
+                return found;
+            }
+        }
+
+        static void keep(Context context, Uri tree) {
+            context.getContentResolver().takePersistableUriPermission(tree, RW);
+        }
+
+        static void letGo(Context context, Uri tree) {
+            try {
+                context.getContentResolver().releasePersistableUriPermission(tree, RW);
+            } catch (RuntimeException e) {
+                // Already gone.
+            }
+        }
+
+        /** The files of the folder, as {name, id}. Folders inside it are not ours to see. */
+        private List<String[]> files() throws IOException {
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(folder));
+            String[] columns = { Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE };
+            List<String[]> found = new ArrayList<>();
+            try (Cursor c = resolver.query(children, columns, null, null, null)) {
+                if (c == null) throw new IOException("The folder did not answer");
+                while (c.moveToNext()) {
+                    if (Document.MIME_TYPE_DIR.equals(c.getString(2)) || c.getString(0) == null) continue;
+                    found.add(new String[] { c.getString(0), c.getString(1) });
+                }
+            } catch (RuntimeException e) {
+                throw new IOException(e);
+            }
+            return found;
+        }
+
+        @Override
+        public List<String> names() throws IOException {
+            List<String> names = new ArrayList<>();
+            for (String[] file : files()) names.add(file[0]);
+            return names;
+        }
+
+        private List<Uri> named(String name) throws IOException {
+            List<Uri> found = new ArrayList<>();
+            for (String[] file : files()) {
+                if (file[0].equals(name)) found.add(DocumentsContract.buildDocumentUriUsingTree(tree, file[1]));
+            }
+            return found;
+        }
+
+        @Override
+        public void write(String name, byte[] bytes) throws IOException {
+            try {
+                Uri made = DocumentsContract.createDocument(resolver, folder, "application/octet-stream", name);
+                if (made == null) throw new IOException("Not created");
+                try (OutputStream out = resolver.openOutputStream(made, "w")) {
+                    if (out == null) throw new IOException("Not opened");
+                    out.write(bytes);
+                    out.flush();
+                }
+                // Some folders give a new file another name, with an ending or a number. Ours must be exact.
+                if (named(name).isEmpty()) {
+                    DocumentsContract.deleteDocument(resolver, made);
+                    throw new IOException("Created under another name");
+                }
+            } catch (RuntimeException e) {
+                throw new IOException(e);
+            }
+        }
+
+        @Override
+        public void rename(String from, String to) throws IOException {
+            List<Uri> found = named(from);
+            if (found.isEmpty()) throw new IOException("Nothing to rename");
+            try {
+                DocumentsContract.renameDocument(resolver, found.get(0), to);
+            } catch (RuntimeException e) {
+                throw new IOException(e);
+            }
+            // The answer of a folder cannot be trusted alike everywhere: look.
+            if (named(to).isEmpty()) throw new IOException("Not renamed");
+        }
+
+        /** Removes every file of this name: some folders, Google Drive among them, allow two. */
+        @Override
+        public void delete(String name) throws IOException {
+            try {
+                for (Uri file : named(name)) {
+                    if (!DocumentsContract.deleteDocument(resolver, file)) throw new IOException("Not deleted");
+                }
+            } catch (RuntimeException e) {
+                throw new IOException(e);
+            }
+        }
+    }
+}

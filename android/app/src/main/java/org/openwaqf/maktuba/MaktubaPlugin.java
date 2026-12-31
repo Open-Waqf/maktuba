@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -42,6 +43,8 @@ import java.security.UnrecoverableKeyException;
 import java.util.Arrays;
 import java.util.Currency;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
@@ -51,7 +54,10 @@ import javax.crypto.SecretKey;
 public class MaktubaPlugin extends Plugin {
 
     private static final long LOOK_AGAIN_MS = 300;
+    private static final long SECOND_TRY_MS = 2000;
     private final Handler main = new Handler(Looper.getMainLooper());
+    /** Writing into the chosen folder can take seconds: never on the thread that draws. */
+    private final ExecutorService copying = Executors.newSingleThreadExecutor();
     /** The page being printed. Android reads it until the job is over, so it must stay alive. */
     private WebView printed;
 
@@ -433,6 +439,136 @@ public class MaktubaPlugin extends Plugin {
             picture.recycle();
         }
         return QrPhoto.read(pixels, width, height);
+    }
+
+    /** What the screens show about the copy outside the phone. See CopyJob for the meaning of each. */
+    private static JSObject copyAnswer(SharedPreferences prefs) {
+        JSObject answer = new JSObject();
+        answer.put("folder", prefs.getString(CopyJob.TREE, null) != null);
+        answer.put("asked", prefs.getBoolean(CopyJob.ASKED, false));
+        answer.put("pending", prefs.getBoolean(CopyJob.PENDING, false));
+        answer.put("problem", prefs.getString(CopyJob.PROBLEM, ""));
+        answer.put("last", prefs.getLong(CopyJob.LAST, 0));
+        answer.put("note", prefs.getBoolean(CopyJob.NOTE, false));
+        return answer;
+    }
+
+    @PluginMethod
+    public void copyState(PluginCall call) {
+        call.resolve(copyAnswer(CopyJob.prefs(getContext())));
+    }
+
+    /** The owner said "Not now" to the folder, or was told about the other copy in it. */
+    @PluginMethod
+    public void copyMark(PluginCall call) {
+        SharedPreferences.Editor edit = CopyJob.prefs(getContext()).edit();
+        if (call.getBoolean("asked", false)) edit.putBoolean(CopyJob.ASKED, true);
+        if (call.getBoolean("noted", false)) edit.putBoolean(CopyJob.NOTE, false);
+        edit.commit();
+        call.resolve(copyAnswer(CopyJob.prefs(getContext())));
+    }
+
+    /**
+     * Opens Android's folder screen. The folder the owner chooses there is the only place outside its own
+     * storage the app may write to, and it keeps that right until the app is removed. Rejects with
+     * "cancelled" when no folder was chosen, "failed" when the phone has no such screen.
+     */
+    @PluginMethod
+    public void copyFolder(PluginCall call) {
+        try {
+            Intent ask = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            );
+            startActivityForResult(call, ask, "folderChosen");
+        } catch (RuntimeException e) {
+            call.reject("No folder screen on this phone", KeyVault.FAILED);
+        }
+    }
+
+    @ActivityCallback
+    private void folderChosen(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri tree = result.getData() == null ? null : result.getData().getData();
+        if (tree == null) {
+            call.reject("No folder was chosen", KeyVault.CANCELLED);
+            return;
+        }
+        try {
+            CopyJob.Tree.keep(getContext(), tree);
+        } catch (RuntimeException e) {
+            call.reject("The folder cannot be kept", KeyVault.FAILED);
+            return;
+        }
+        synchronized (CopyJob.class) {
+            SharedPreferences prefs = CopyJob.prefs(getContext());
+            String old = prefs.getString(CopyJob.TREE, null);
+            SharedPreferences.Editor edit = prefs.edit();
+            if (old != null && !old.equals(tree.toString())) {
+                CopyJob.Tree.letGo(getContext(), Uri.parse(old));
+                // Another folder: what is in it was not written by this app.
+                edit.remove(CopyJob.FILE).remove(CopyJob.SIZE).remove(CopyJob.LAST).remove(CopyJob.NOTE);
+            }
+            edit.putString(CopyJob.TREE, tree.toString()).putBoolean(CopyJob.ASKED, true).remove(CopyJob.PROBLEM).commit();
+        }
+        call.resolve(copyAnswer(CopyJob.prefs(getContext())));
+    }
+
+    /**
+     * Writes the copy of this record into the chosen folder, now. A second try follows a failed one.
+     * Always answers with the state: the screens tell the owner when the copy is not there.
+     */
+    @PluginMethod
+    public void copyNow(PluginCall call) {
+        String name = call.getString("name");
+        if (!isRecordName(name)) {
+            call.reject("Not a record");
+            return;
+        }
+        CopyJob.prefs(getContext()).edit().putString(CopyJob.RECORD, name).putBoolean(CopyJob.PENDING, true).commit();
+        copying.execute(() -> {
+            if (CopyJob.run(getContext()).equals(CopyJob.FAILED)) {
+                try {
+                    Thread.sleep(SECOND_TRY_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                CopyJob.run(getContext());
+            }
+            call.resolve(copyAnswer(CopyJob.prefs(getContext())));
+        });
+    }
+
+    /**
+     * Opens Android's share menu with the encrypted record file, for the owner to put it somewhere by
+     * hand when the copy cannot be written. The file is lent from the cache; the record itself is never lent.
+     */
+    @PluginMethod
+    public synchronized void recordSend(PluginCall call) {
+        String name = call.getString("name");
+        try {
+            byte[] bytes = isRecordName(name) ? SafeFile.read(new File(records(), name)) : null;
+            if (bytes == null) {
+                call.reject("No record to send");
+                return;
+            }
+            File folder = new File(getContext().getCacheDir(), "send");
+            File[] before = folder.listFiles();
+            if (before != null) for (File file : before) file.delete();
+            File lent = new File(folder, "maktuba-" + name);
+            SafeFile.write(lent, bytes);
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".photo", lent);
+            Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("application/octet-stream")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri("", uri));
+            getActivity().startActivity(Intent.createChooser(send, null));
+            call.resolve();
+        } catch (IOException | RuntimeException e) {
+            call.reject("The share menu did not open");
+        }
     }
 
     @PluginMethod
