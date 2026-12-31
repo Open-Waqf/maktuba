@@ -7,7 +7,11 @@ const prints = async (page: Page) => (await nativeCalls(page, 'Maktuba')).filter
 async function start(page: Page, phone: FakePhone = {}) {
     await fakeAndroid(page, phone);
     await openApp(page);
-    await write(page, 'Karim', {way: 'received', amount: '1500', currency: 'EUR'});
+    await write(page, 'Karim', {
+        way: 'received',
+        amount: '1500',
+        currency: 'EUR',
+    });
 }
 
 async function print(page: Page, name?: string) {
@@ -132,3 +136,18 @@ for (const theme of ['light', 'dark'] as const) {
         await expectAccessible(page);
     });
 }
+
+test('the PDF row is a plain row at the end of the list, not a warning', async ({page}) => {
+    await start(page);
+    const row = page.getByTestId('open-export');
+    await expect(page.getByTestId('on-paper')).toContainText('On paper');
+    const last = await row.evaluate((el) => {
+        const groups = [...(el.getRootNode() as ShadowRoot).querySelectorAll('[data-testid^="group-"]')];
+        return (
+            groups.length > 0 &&
+            groups.every((g) => g.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+        );
+    });
+    expect(last).toBe(true);
+    expect(await row.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+});

@@ -336,18 +336,21 @@ export class HomePage extends LocalizedElement {
         </section>`;
     }
 
+    /** A plain row at the end: paper to make when wanted, not a warning. */
     private exportLine() {
         const text = exportLine(this.record);
         if (!text) return nothing;
-        return html`<button
-            class="export"
-            id="open-export"
-            data-testid="open-export"
-            @click=${() => this.tell('mk-export')}
-        >
-            <span><strong>${t('export.title')}</strong><br />${text}</span>
-            <span class="flip">${forwardIcon}</span>
-        </button>`;
+        return html`<section data-testid="on-paper">
+            <div class="group"><h2 class="label">${t('export.heading')}</h2></div>
+            <ul class="list">
+                <li>
+                    <button class="item" id="open-export" data-testid="open-export" @click=${() => this.tell('mk-export')}>
+                        <span class="main"><strong>${t('export.title')}</strong><small>${text}</small></span>
+                        <span class="flip">${forwardIcon}</span>
+                    </button>
+                </li>
+            </ul>
+        </section>`;
     }
 
     /** Said once after a record was brought back, and always on a phone the record has left. */
@@ -621,7 +624,7 @@ export class HomePage extends LocalizedElement {
                                     </p>`
                                     : nothing
                             }
-                          ${this.restoreLines()} ${this.copyLines()} ${this.keyLine()} ${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
+                          ${this.restoreLines()} ${this.copyLines()} ${this.keyLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()} ${this.exportLine()}`
                 }
             </div>
             ${savedLine(this.saved, (entry) => this.tell('mk-correct', entry))}

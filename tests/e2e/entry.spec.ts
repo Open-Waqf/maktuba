@@ -58,7 +58,7 @@ test('four groups, each shown only when it holds something', async ({page}) => {
     const groups = await page
         .locator('mk-home section')
         .evaluateAll((all) => all.map((s) => s.dataset.testid));
-    expect(groups).toEqual(['group-iOwe', 'group-iKeep', 'group-owedToMe', 'group-keptForMe']);
+    expect(groups).toEqual(['group-iOwe', 'group-iKeep', 'group-owedToMe', 'group-keptForMe', 'on-paper']);
     await expect(page.getByTestId('row-owedToMe')).toHaveCount(1);
     expect(await read(page, 'row-owedToMe')).toMatch(/300 EUR 2 000 MAD$/);
     // Settled: out of the groups, still in the list of people.
