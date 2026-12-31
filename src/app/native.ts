@@ -25,6 +25,7 @@ interface CopyAnswer {
     problem: string;
     last: number;
     note: boolean;
+    moved: boolean;
 }
 
 /** What the screens show about the copy of the record outside the phone. */
@@ -41,6 +42,8 @@ export interface CopyState {
     readonly last: string | null;
     /** The folder holds another copy, left as it is, and the owner has not been told yet. */
     readonly note: boolean;
+    /** Another phone continues this record: this one only shows it. */
+    readonly moved: boolean;
 }
 
 /** The Android side: MaktubaPlugin.java. */
@@ -61,6 +64,8 @@ interface MaktubaPlugin {
     copyMark(options: {asked?: boolean; noted?: boolean}): Promise<Partial<CopyAnswer>>;
     copyFolder(): Promise<Partial<CopyAnswer>>;
     copyNow(options: {name: string}): Promise<Partial<CopyAnswer>>;
+    copyLook(): Promise<Partial<CopyAnswer>>;
+    recordPick(): Promise<{data: string}>;
     recordSend(options: {name: string}): Promise<void>;
     about(): Promise<{testBuild: boolean; currency: string}>;
 }
@@ -235,6 +240,7 @@ const copyOf = (got: Partial<CopyAnswer>): CopyState => ({
     problem: got.problem === 'failed' || got.problem === 'gone' ? got.problem : null,
     last: got.last ? toDay(new Date(got.last)) : null,
     note: got.note === true,
+    moved: got.moved === true,
 });
 
 /**
@@ -264,6 +270,11 @@ export const copies = {
         if (!isNative()) return NO_COPY;
         return Maktuba.copyNow({name}).then(copyOf, () => copies.state());
     },
+    /** Looks into the folder: does another phone continue this record? */
+    async look(): Promise<CopyState | null> {
+        if (!isNative()) return NO_COPY;
+        return Maktuba.copyLook().then(copyOf, () => copies.state());
+    },
     /** Opens the share menu with the encrypted record file. False when it could not. */
     async send(name: string): Promise<boolean> {
         if (!isNative()) return false;
@@ -271,6 +282,19 @@ export const copies = {
         return worked(Maktuba.recordSend({name}));
     },
 };
+
+/**
+ * Opens Android's file screen for the owner to choose a copy of a record, and gives its content in
+ * base64. "stopped": no file was chosen. "failed": it could not be read.
+ */
+export async function pickRecord(): Promise<{data: string} | 'stopped' | 'failed'> {
+    if (!isNative()) return 'failed';
+    sentOut = true;
+    return Maktuba.recordPick().then(
+        ({data}) => (data ? {data} : 'failed'),
+        (e: unknown) => ((e as {code?: string} | null)?.code === 'cancelled' ? 'stopped' : 'failed'),
+    );
+}
 
 const BROWSER = {local: 'maktuba.local', record: 'maktuba.record'};
 

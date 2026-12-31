@@ -1,6 +1,7 @@
 import {css, html, nothing} from 'lit';
 import {customElement, query, state} from 'lit/decorators.js';
-import {t} from '../lib/i18n';
+import {dayFull} from '../lib/day';
+import {getLocale, t} from '../lib/i18n';
 import {decimalsOf} from '../lib/money/currencies';
 import {type Change, type Person, settleDoubts, view} from '../lib/record';
 import type {CopyPage} from './copy-page';
@@ -20,6 +21,8 @@ import type {Movement} from '../lib/money/entry';
 import type {Balance} from '../lib/money/ledger';
 import {about, type CopyState, onAway, onBackButton, photoOfKey, printPage} from './native';
 import type {PersonForm} from './person-form';
+import type {RestorePage, RestoreProblem} from './restore-page';
+import './restore-page';
 import './person-form';
 import type {PersonPage} from './person-page';
 import './person-page';
@@ -41,14 +44,19 @@ import {
     type KeyStatus,
     keyStatus,
     load,
+    lookAtFolder,
     markCopy,
     onCopy,
+    pickCopy,
+    restorable,
+    restore,
     save,
     sendRecord,
     shownKey,
     type Typed,
     unlock,
     unlockWith,
+    writtenDay,
 } from './record-store';
 import {type Add, LocalizedElement, type Saved} from './ui';
 
@@ -62,7 +70,7 @@ const OPENING_MS = 3000;
 const AWAY_MS = 60_000;
 
 /** A screen about the key or the copy, over home. */
-type Panel = 'settings' | 'key' | 'sheet' | 'check' | 'copy';
+type Panel = 'settings' | 'key' | 'sheet' | 'check' | 'copy' | 'restore';
 
 /** The entry being written: with this person or none yet, correcting one, or closing a balance. */
 interface Writing {
@@ -90,6 +98,21 @@ export class AppRoot extends LocalizedElement {
         [hidden] {
             display: none;
         }
+        main {
+            position: relative;
+        }
+        .refused {
+            position: absolute;
+            inset-inline: 12px;
+            bottom: calc(12px + var(--inset-bottom));
+            margin: 0;
+            padding: 10px 12px;
+            border-radius: var(--round-m);
+            background: var(--danger-bg);
+            color: var(--danger);
+            font-size: var(--size-s);
+            box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
+        }
     `;
 
     @state() private record = view([]);
@@ -116,6 +139,19 @@ export class AppRoot extends LocalizedElement {
     @state() private copying = false;
     /** The phone could not open its folder screen. */
     @state() private noFolderScreen = false;
+    /** What can be brought back here: a record that came with the phone, or a copy on an empty app. */
+    @state() private back: {came: string | null; empty: boolean} = {came: null, empty: false};
+    /** The day the copy chosen for the restore was written. */
+    @state() private pickedDay: string | null = null;
+    @state() private restoreProblem: RestoreProblem | null = null;
+    @state() private restoring = false;
+    /** The day of the copy just brought back, until the owner has read it. */
+    @state() private restored: string | null = null;
+    /** The day this phone's record was last written. */
+    @state() private written: string | null = null;
+    /** Why nothing can be written: said when the owner tries. */
+    @state() private refused = false;
+    private refusedTimer = 0;
     /** What is wrong with the record file, if anything. */
     @state() private health: Health = {problem: null, unread: 0};
     /** The id of the person whose page is open. */
@@ -149,8 +185,8 @@ export class AppRoot extends LocalizedElement {
     @query('mk-export') private exporter!: ExportPage | null;
     @query('mk-totals') private totals!: TotalsPage | null;
     @query('mk-statement') private statement!: StatementPage | null;
-    @query('mk-settings, mk-key, mk-key-sheet, mk-key-check, mk-copy')
-    private keyScreen!: SettingsPage | KeyPage | KeySheet | KeyCheck | CopyPage | null;
+    @query('mk-settings, mk-key, mk-key-sheet, mk-key-check, mk-copy, mk-restore')
+    private keyScreen!: SettingsPage | KeyPage | KeySheet | KeyCheck | CopyPage | RestorePage | null;
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -178,15 +214,77 @@ export class AppRoot extends LocalizedElement {
         this.record = view(await load());
         this.health = await health();
         this.keyStatus = await keyStatus();
+        this.written = await writtenDay();
+        this.back = await restorable();
+        // A record that came back with the phone waits for its key: nothing else can be done.
+        if (this.back.came && !this.panel.includes('restore')) this.panel = ['restore'];
         this.ready = true;
         this.gate = 'open';
         void this.lookAtCopy();
     }
 
+    /** The owner chooses the copy to bring back. */
+    private async pick() {
+        if (this.restoring) return;
+        this.restoring = true;
+        this.restoreProblem = null;
+        try {
+            const got = await pickCopy();
+            if (got === 'stopped') return;
+            if (typeof got === 'string') this.restoreProblem = got;
+            else this.pickedDay = got.written;
+        } finally {
+            this.restoring = false;
+        }
+    }
+
+    /** The key was given: the record comes back, or nothing changes. */
+    private async bringBack(key: string) {
+        if (this.restoring) return;
+        this.restoring = true;
+        this.restoreProblem = null;
+        try {
+            const got = await restore(key, t('lock.prompt')).catch(() => 'failed' as const);
+            if (typeof got === 'string') {
+                this.restoreProblem = got;
+                return;
+            }
+            this.panel = [];
+            this.pickedDay = null;
+            await this.show();
+            this.restored = got.day;
+            if (got.gate !== 'open') this.gate = got.gate;
+        } finally {
+            this.restoring = false;
+        }
+    }
+
+    private async bringBackByPhoto() {
+        if (this.restoring) return;
+        this.restoreProblem = null;
+        const taken = await photoOfKey();
+        if (taken === 'stopped') return;
+        if (typeof taken === 'string') this.restoreProblem = taken === 'none' ? 'none' : 'no_camera';
+        else await this.bringBack(taken.text);
+    }
+
+    /** Another phone continues this record. Says so when the owner tries to write, and true then. */
+    private refuse(): boolean {
+        if (!this.copy?.moved) return false;
+        this.refused = true;
+        clearTimeout(this.refusedTimer);
+        this.refusedTimer = window.setTimeout(() => {
+            this.refused = false;
+        }, SAVED_MS);
+        return true;
+    }
+
     /** What Android knows about the copy. A change that never reached the folder is tried again. */
     private async lookAtCopy() {
         this.copy = await copyState();
-        if (this.copy?.folder && this.copy.pending && !this.copying) await this.tryCopy();
+        // The folder is asked, which can take a moment: does another phone continue this record?
+        if (this.copy?.folder) this.copy = await lookAtFolder();
+        if (this.copy?.folder && this.copy.pending && !this.copy.moved && !this.copying) await this.tryCopy();
     }
 
     private async tryCopy() {
@@ -270,6 +368,8 @@ export class AppRoot extends LocalizedElement {
         this.sheetFailed = false;
         this.photo = null;
         this.noFolderScreen = false;
+        this.restoreProblem = null;
+        this.pickedDay = null;
         if (!this.panel.length) {
             this.secret = null;
             void this.scrollBack();
@@ -341,10 +441,8 @@ export class AppRoot extends LocalizedElement {
         // Android Back: one step back, and out of the app from the home screen.
         onBackButton(() => {
             if (this.gate !== 'open') return false;
-            if (this.keyScreen) {
-                this.keyScreen.back();
-                return true;
-            }
+            // A record that waits for its key has no way back: Back leaves the app.
+            if (this.keyScreen) return this.keyScreen.back() !== false;
             if (this.entry) {
                 this.entry.back();
                 return true;
@@ -400,6 +498,7 @@ export class AppRoot extends LocalizedElement {
     }
 
     private async keepPerson(e: CustomEvent<Person>) {
+        if (this.refuse()) return;
         if (this.saving || !(await this.store([e.detail]))) return;
         this.editing = null;
     }
@@ -419,6 +518,7 @@ export class AppRoot extends LocalizedElement {
 
     /** From the person page: the question is already closed, and the page stays. */
     private async cancel(e: CustomEvent<Change[]>) {
+        if (this.refuse()) return;
         this.saved = null;
         if (!this.saving && (await this.store(e.detail))) this.say('cancelled');
     }
@@ -467,6 +567,7 @@ export class AppRoot extends LocalizedElement {
     }
 
     private write(writing: Partial<Writing>) {
+        if (this.refuse()) return;
         this.remember();
         this.saved = null;
         this.failed = false;
@@ -474,6 +575,7 @@ export class AppRoot extends LocalizedElement {
     }
 
     private edit(e: CustomEvent<'about' | 'agreed'>) {
+        if (this.refuse()) return;
         this.forgiving = null;
         this.saved = null;
         this.failed = false;
@@ -499,6 +601,20 @@ export class AppRoot extends LocalizedElement {
         const {writing, record, saved, secret} = this;
         const person = this.opened && record.people.get(this.opened);
         const panel = this.panel.at(-1);
+        if (panel === 'restore')
+            return html`<mk-restore
+                .came=${this.back.came}
+                .day=${this.pickedDay}
+                .problem=${this.restoreProblem}
+                .busy=${this.restoring}
+                @mk-pick=${this.pick}
+                @mk-photo=${this.bringBackByPhoto}
+                @mk-typing=${() => {
+                    this.restoreProblem = null;
+                }}
+                @mk-typed=${(e: CustomEvent<string>) => this.bringBack(e.detail)}
+                @mk-close=${this.closePanel}
+            ></mk-restore>`;
         if (panel === 'copy')
             return html`<mk-copy
                 .failed=${this.noFolderScreen}
@@ -598,6 +714,7 @@ export class AppRoot extends LocalizedElement {
                     this.stating = true;
                 }}
                 @mk-forgive=${(e: CustomEvent<Balance>) => {
+                    if (this.refuse()) return;
                     this.remember();
                     this.saved = null;
                     this.failed = false;
@@ -637,6 +754,15 @@ export class AppRoot extends LocalizedElement {
             .keyStatus=${this.keyStatus}
             .copy=${this.copy}
             .copying=${this.copying}
+            .canRestore=${this.back.empty}
+            .restored=${this.restored}
+            .readOnly=${this.copy?.moved ? (this.written ?? '') : null}
+            @mk-restore=${() => {
+                this.panel = ['restore'];
+            }}
+            @mk-restored-ok=${() => {
+                this.restored = null;
+            }}
             .saved=${saved}
             .unfolded=${this.unfolded}
             @mk-folder=${this.folder}
@@ -689,6 +815,13 @@ export class AppRoot extends LocalizedElement {
                 this.write({old, person: this.record.people.get(old.person) ?? null})}
         >
             ${this.screen()}
+            ${
+                this.refused && this.written
+                    ? html`<p class="refused" role="alert" id="refused" data-testid="refused">
+                          ${t('restore.old', {day: dayFull(this.written, getLocale(), 'long')})}
+                      </p>`
+                    : nothing
+            }
         </main>`;
     }
 }

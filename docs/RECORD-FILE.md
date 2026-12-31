@@ -52,10 +52,15 @@ After each save, the record file is copied as it is, encrypted, into the folder 
 - **Name.** `maktuba-<record id>.mkt`. The new copy is written as `<name>.new`, the copy before it becomes
   `<name>.old`, then the new one takes the name. Killed at any moment, a whole copy is still in the folder, under the
   name or as `.old`.
-- **Never over someone else's copy.** Only a file this install wrote itself is replaced. A file that already has the
-  name when the folder is chosen (an earlier install, for example) may hold more than the phone does: it keeps its
-  name, and ours is written as `maktuba-<record id>-2.mkt`. The same happens when the record on the phone is shorter
-  than its last copy. The copy of another record has another name and is never touched. The owner is told once.
+- **Never over someone else's copy.** Only a file this install wrote itself is replaced. A copy of this record that
+  is already in the folder (from an earlier install, or from the phone the record came from) may hold more than the
+  phone does: it keeps its name, and ours gets the next number, `maktuba-<record id>-2.mkt`, then `-3`. The same
+  happens when the record on the phone is shorter than its last copy. The copy of another record has another name and
+  is never touched; the owner is told once that it is there.
+- **One phone writes.** A phone that finds a copy of its record with a higher number than its own, which it did not
+  write, knows that another phone continues the record. It stops writing and says so. It looks at each start, each
+  return to the app and before each copy. Only names are read. A folder that does not answer changes nothing, so a
+  phone with no network learns it later; what it wrote meanwhile stays in its own file and never replaces the other.
 - **Second chance.** Each copy first plans a job with Android (JobScheduler, about 15 minutes later, then with longer
   waits). It runs with no screen and no key, also when the app is closed, and is cancelled when the copy is written.
   It needs no permission, so it does not survive a phone restart: the app tries again when it is next opened.
@@ -65,6 +70,23 @@ After each save, the record file is copied as it is, encrypted, into the folder 
 - **What Android remembers** (preferences `copy`, in no backup): the folder, the name of our copy, its size, the day of
   the last copy, and whether a change still waits. The right on a folder does not survive a new install.
 - The app cannot check a copy by reading it back: a folder in the cloud reports a size of 0 while it is still sending.
+
+## Bringing a record back
+
+Offered only where nothing is written: an empty app, or a record that Android's backup brought back without its key
+(`restore` in `src/app/record-store.ts`).
+
+- The owner chooses a file in Android's file screen. Its head is read without the key, to show the day it was written.
+- The key is typed or photographed. It is taken only when it opens the file whole. A file that is cut or changed is
+  refused, because it could hide a loss: the copy before it is in the folder as `.old`.
+- Only then is anything written: first the key (`local.json`, with a new phone id and the day as the day of the
+  check), then the record file, exactly as it was in the copy. Killed between the two, the app is still empty and the
+  copy can be brought back again.
+- When Android brought the record back, the file is already there and only the key is written.
+- When both exist, the record that came with the phone is used if it is the same record and holds more than the
+  chosen copy.
+- The new phone id means the next copy gets the next number in the folder, which is how the old phone learns that the
+  record moved.
 
 ## The key
 

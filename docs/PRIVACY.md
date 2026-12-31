@@ -25,8 +25,14 @@ Maktuba is being built. This page describes what the current version does, and g
   one is kept beside it. You can say "Not now": the app then keeps a line on the home screen.
 - **"Send the file"** is offered when the copy cannot be written. It opens your phone's own share menu with the
   encrypted file, and you choose where it goes.
-- **Not finished.** The way back from a copy is not built yet. Only the test app (Maktuba Dev) saves: use invented
-  data only. Any other build refuses to save entries.
+- **Bringing a record back.** On an empty app you choose the file of your copy in Android's own file screen, then
+  give the key, by a photo of your sheet or by typing. The app reads that one file and nothing else. Nothing is written
+  before the key has opened the copy. A record that Android's backup brought back by itself only needs the key; a copy can still be chosen, because that
+  backup may be older than the copy in your folder.
+- **The phone the record came from** sees in the folder that another phone continues the record, by the name of the new
+  copy. It then only shows the record and no longer writes.
+- **Not finished.** The format and the way back have not been reviewed yet. Only the test app (Maktuba Dev) saves: use
+  invented data only. Any other build refuses to save entries.
 - **Phone numbers** are typed by you. The app does not read your contacts, and never calls: the phone button opens
   your phone's own dialler with the number, and you decide.
 - **A statement** is sent only by you: the app shows the text, then opens your phone's own share menu, where you choose

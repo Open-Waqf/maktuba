@@ -1,6 +1,6 @@
 import {css, html, nothing} from 'lit';
 import {customElement, property, query} from 'lit/decorators.js';
-import {dayText} from '../lib/day';
+import {dayFull, dayText} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatMoney} from '../lib/money/amount';
 import {exportLine} from '../lib/page';
@@ -118,6 +118,11 @@ export class HomePage extends LocalizedElement {
             .copy + .export {
                 margin-top: 8px;
             }
+            .have {
+                width: 100%;
+                margin-top: 4px;
+                text-decoration: underline;
+            }
             .export u {
                 font-weight: 700;
             }
@@ -200,6 +205,12 @@ export class HomePage extends LocalizedElement {
     @property({attribute: false}) copy: CopyState | null = null;
     /** A copy is being tried. */
     @property({type: Boolean}) copying = false;
+    /** Nothing is written here, so a record can be brought back from a copy. */
+    @property({type: Boolean}) canRestore = false;
+    /** The day of the copy that was just brought back, until the owner has read it. */
+    @property({attribute: false}) restored: string | null = null;
+    /** Another phone continues this record: the day up to which this one shows it. */
+    @property({attribute: false}) readOnly: string | null = null;
     /** The list of settled people is unfolded. Kept above, so it survives a visit to a person. */
     @property({type: Boolean}) unfolded = false;
     @query('dialog') private sheet!: HTMLDialogElement;
@@ -281,10 +292,26 @@ export class HomePage extends LocalizedElement {
         </button>`;
     }
 
+    /** Said once after a record was brought back, and always on a phone the record has left. */
+    private restoreLines() {
+        const day = (d: string) => dayFull(d, getLocale(), 'long');
+        if (this.readOnly)
+            return html`<div class="copy" role="alert" id="read-only" data-testid="read-only">
+                <p>${t('restore.old', {day: day(this.readOnly)})}</p>
+            </div>`;
+        if (!this.restored) return nothing;
+        return html`<div class="copy note" role="status" id="restore-done" data-testid="restore-done">
+            <p>${t('restore.back', {day: day(this.restored)})}</p>
+            <button class="btn ghost" id="restore-ok" data-testid="restore-ok" @click=${() => this.tell('mk-restored-ok')}>
+                ${t('copy.ok')}
+            </button>
+        </div>`;
+    }
+
     /** What the owner must know about the copy outside the phone. Nothing when it is written as it should. */
     private copyLines() {
         const {copy} = this;
-        if (!copy) return nothing;
+        if (!copy || this.readOnly) return nothing;
         const note = copy.note
             ? html`<div class="copy note" role="status" id="copy-other" data-testid="copy-other">
                   <p>${t('copy.other')}</p>
@@ -433,15 +460,31 @@ export class HomePage extends LocalizedElement {
                                     </p>`
                                   : nothing
                           }
-                          ${this.copyLines()} ${this.keyLine()} ${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
+                          ${this.restoreLines()} ${this.copyLines()} ${this.keyLine()} ${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
                 }
             </div>
             ${savedLine(this.saved, (entry) => this.tell('mk-correct', entry))}
-            <div class="foot">
-                <button class="btn" id="add" data-testid="add" @click=${() => this.tell<Add>('mk-add', {})}>
-                    + ${t(empty ? 'home.first' : 'home.add')}
-                </button>
-            </div>
+            ${
+                this.readOnly
+                    ? nothing
+                    : html`<div class="foot">
+                          <button class="btn" id="add" data-testid="add" @click=${() => this.tell<Add>('mk-add', {})}>
+                              + ${t(empty ? 'home.first' : 'home.add')}
+                          </button>
+                          ${
+                              empty && this.canRestore
+                                  ? html`<button
+                                        class="quiet have"
+                                        id="restore-have"
+                                        data-testid="restore-have"
+                                        @click=${() => this.tell('mk-restore')}
+                                    >
+                                        ${t('restore.have')}
+                                    </button>`
+                                  : nothing
+                          }
+                      </div>`
+            }
             <dialog aria-labelledby="amanah-title" data-testid="amanah-sheet">
                 <h2 id="amanah-title">${t('group.iKeep')}</h2>
                 <p>${t('amanah.1')}</p>

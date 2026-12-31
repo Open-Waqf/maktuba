@@ -1,4 +1,5 @@
-// day.ts: calendar days as YYYY-MM-DD, on the owner's own calendar. No time, no time zone.
+// day.ts: calendar days as YYYY-MM-DD, on the owner's own calendar. No time zone, and a time only for
+// the moment a file was written.
 import type {Locale} from './i18n';
 
 export function toDay(d: Date): string {
@@ -7,6 +8,16 @@ export function toDay(d: Date): string {
 }
 
 export const today = (): string => toDay(new Date());
+
+/** The day of a moment such as "2026-12-31T12:15:00.000Z", on the owner's calendar. */
+export const dayOf = (moment: string): string => toDay(new Date(moment));
+
+/** "13:15": the time of that moment on the owner's clock. Always 0-9, like the amounts. */
+export function clockText(moment: string): string {
+    const d = new Date(moment);
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `${two(d.getHours())}:${two(d.getMinutes())}`;
+}
 
 function write(day: string, locale: Locale, options: Intl.DateTimeFormatOptions): string {
     const [y = 0, m = 1, d = 1] = day.split('-').map(Number);

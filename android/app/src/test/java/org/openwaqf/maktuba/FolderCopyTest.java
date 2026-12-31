@@ -129,7 +129,7 @@ public class FolderCopyTest {
         folder.files.put(OTHER + ".old", bytes("their old"));
         String name = FolderCopy.freeName(folder.names(), RECORD);
         assertEquals(NAME, name);
-        assertTrue(FolderCopy.others(folder.names(), name));
+        assertTrue(FolderCopy.others(folder.names(), RECORD));
         FolderCopy.put(folder, name, bytes("one"));
         FolderCopy.put(folder, name, bytes("one two"));
         assertArrayEquals(bytes("theirs"), folder.files.get(OTHER));
@@ -143,7 +143,8 @@ public class FolderCopyTest {
         folder.files.put(NAME, bytes("a longer record from before"));
         String name = FolderCopy.freeName(folder.names(), RECORD);
         assertEquals("maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-2.mkt", name);
-        assertTrue(FolderCopy.others(folder.names(), name));
+        // It is this record: nothing to tell the owner about another one.
+        assertFalse(FolderCopy.others(folder.names(), RECORD));
         FolderCopy.put(folder, name, bytes("one"));
         assertArrayEquals(bytes("a longer record from before"), folder.files.get(NAME));
         // And a third one, after that.
@@ -157,6 +158,38 @@ public class FolderCopyTest {
         assertFalse(FolderCopy.isCopy(NAME + ".old"));
         assertFalse(FolderCopy.isCopy("holiday.jpg"));
         assertFalse(FolderCopy.isCopy(null));
-        assertFalse(FolderCopy.others(Arrays.asList("holiday.jpg", NAME, NAME + ".old"), NAME));
+        assertFalse(FolderCopy.others(Arrays.asList("holiday.jpg", NAME, NAME + ".old"), RECORD));
+    }
+
+    @Test
+    public void anotherPhoneThatContinuesTheRecordIsSeenByTheNameOfItsCopy() {
+        String second = "maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-2.mkt";
+        String third = "maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-3.mkt";
+        List<String> first = Arrays.asList(NAME);
+        // Our own files, the copy of another record, anything else: the record is still ours.
+        List<String> alone = Arrays.asList(NAME, NAME + ".old", NAME + ".new", OTHER, "holiday.jpg");
+        assertFalse(FolderCopy.movedOn(alone, RECORD, NAME, first));
+        // A copy of this record with a higher number, that we did not write: another phone took it over.
+        assertTrue(FolderCopy.movedOn(Arrays.asList(NAME, second), RECORD, NAME, first));
+        // Unless we wrote that one too (the record on this phone once came back shorter).
+        assertFalse(FolderCopy.movedOn(Arrays.asList(NAME, second), RECORD, second, Arrays.asList(NAME, second)));
+        // The phone that took over is not stopped by the copy it came from.
+        assertFalse(FolderCopy.movedOn(Arrays.asList(NAME, second), RECORD, second, Arrays.asList(second)));
+        // And is stopped in its turn by the next one.
+        assertTrue(FolderCopy.movedOn(Arrays.asList(NAME, second, third), RECORD, second, Arrays.asList(second)));
+    }
+
+    @Test
+    public void aNewCopyGetsTheNumberAfterTheHighest() {
+        String third = "maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-3.mkt";
+        // The second was deleted by hand: the next one must still come after the third.
+        assertEquals(
+            "maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-4.mkt",
+            FolderCopy.freeName(Arrays.asList(NAME, third, OTHER), RECORD)
+        );
+        assertEquals(1, FolderCopy.number(NAME, RECORD));
+        assertEquals(3, FolderCopy.number(third, RECORD));
+        assertEquals(0, FolderCopy.number(OTHER, RECORD));
+        assertEquals(0, FolderCopy.number(NAME + ".old", RECORD));
     }
 }

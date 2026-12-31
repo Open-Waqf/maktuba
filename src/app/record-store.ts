@@ -12,7 +12,7 @@
 //   - on a phone with no screen lock, only as it is. The app says so.
 //
 // Only a test build saves for now, with invented data.
-import {today} from '../lib/day';
+import {dayOf, today} from '../lib/day';
 import {secretOf} from '../lib/key';
 import type {Change} from '../lib/record';
 import {
@@ -23,10 +23,11 @@ import {
     keyFor,
     makeSecret,
     type Problem,
+    peek,
     seal,
     toBase64,
 } from '../lib/record-file';
-import {about, type CopyState, copies, disk, type Found, type Locked, vault} from './native';
+import {about, type CopyState, copies, disk, type Found, type Locked, pickRecord, vault} from './native';
 
 /** What only this phone knows: who it is, which record is its own, and the key. */
 interface Local {
@@ -216,7 +217,8 @@ async function ownKey(state: State): Promise<{local: Local; secret: Uint8Array<A
 
 async function write(adding: (written: readonly Change[]) => readonly Change[]): Promise<readonly Change[]> {
     const now = await opened();
-    if (!now.writable) throw new Error('The record cannot be written');
+    // Another phone continues this record: two phones writing would make two records of one.
+    if (!now.writable || moved) throw new Error('The record cannot be written');
     const added = adding(now.changes);
     const {local, secret} = await ownKey(now);
     const at = new Date().toISOString();
@@ -240,12 +242,29 @@ export function onCopy(watch: (state: CopyState | null) => void): void {
     watching = watch;
 }
 
-const told = (state: CopyState | null): CopyState | null => {
-    watching(state);
+/** Another phone continues this record, as the folder of the copy shows. */
+let moved = false;
+
+const seen = (state: CopyState | null): CopyState | null => {
+    moved = state?.moved === true;
     return state;
 };
 
-export const copyState = (): Promise<CopyState | null> => copies.state();
+const told = (state: CopyState | null): CopyState | null => {
+    watching(seen(state));
+    return state;
+};
+
+export const copyState = async (): Promise<CopyState | null> => seen(await copies.state());
+
+/** Looks into the folder of the copy: does another phone continue this record? */
+export const lookAtFolder = async (): Promise<CopyState | null> => seen(await copies.look());
+
+/** The day this phone's record was last written. */
+export async function writtenDay(): Promise<string | null> {
+    const {head} = await opened();
+    return head ? dayOf(head.written) : null;
+}
 
 /** The name of this phone's record file, when there is one on the disk. */
 async function recordName(): Promise<string | null> {
@@ -372,4 +391,111 @@ export const unlockWith = (typed: string, title: string): Promise<Typed | 'open'
                 await keep(now, {...local, locked}).catch(() => {});
         }
         return 'open';
+    });
+
+/** Why a copy was not brought back. "damaged": it is cut or changed, and may hide a loss. */
+export type NotRestored = Typed | Problem | 'damaged' | 'failed';
+
+/** The copy the owner chose in the file screen, until it is brought back or another is chosen. */
+let picked: Uint8Array<ArrayBuffer> | null = null;
+
+/** The record that came back with the phone, without its key: Android's backup never carries the key. */
+function returned(state: State): Uint8Array<ArrayBuffer> | null {
+    const {local, files, data} = state.found;
+    return local === null && data && files.filter((f) => f.endsWith(EXT)).length === 1
+        ? fromBase64(data)
+        : null;
+}
+
+/** The moment a file was written, as its head says. */
+const writtenIn = (file: Uint8Array): string | Problem => {
+    const found = peek(file);
+    return typeof found === 'string' ? found : found.head.written;
+};
+
+/**
+ * What can be brought back on this phone. `came`: the day of the record that Android brought back and
+ * that waits for its key. `empty`: nothing is written here, so a copy may take the place.
+ */
+export async function restorable(): Promise<{came: string | null; empty: boolean}> {
+    const now = await opened();
+    const back = returned(now);
+    const written = back ? writtenIn(back) : null;
+    return {
+        came: written && written !== 'unreadable' && written !== 'newer' ? written : null,
+        empty:
+            now.gate === 'open' && now.writable && !now.head && !now.found.files.some((f) => f.endsWith(EXT)),
+    };
+}
+
+/** The owner chooses a copy in Android's file screen. Gives the day it was written. Nothing is kept yet. */
+export async function pickCopy(): Promise<{written: string} | 'stopped' | 'failed' | Problem> {
+    const got = await pickRecord();
+    if (typeof got === 'string') return got;
+    let file: Uint8Array<ArrayBuffer>;
+    try {
+        file = fromBase64(got.data);
+    } catch {
+        return 'failed';
+    }
+    const written = writtenIn(file);
+    if (written === 'unreadable' || written === 'newer') return written;
+    picked = file;
+    return {written};
+}
+
+/**
+ * Brings a record back with the owner's key: the copy chosen, or the record Android brought back. Only
+ * a key that opens it whole is taken, and only then is anything written: the key first, then the
+ * record. This phone gets an id of its own, so the phone the record came from can see it moved.
+ */
+export const restore = (typed: string, title: string): Promise<NotRestored | {day: string; gate: Gate}> =>
+    inTurn(async () => {
+        const secret = secretOf(typed);
+        if (typeof secret === 'string') return secret;
+        const now = await opened();
+        const {came, empty} = await restorable();
+        const back = returned(now);
+        if (!(came || empty) || !(picked || back)) return 'failed';
+        const open = async (file: Uint8Array<ArrayBuffer> | null) =>
+            file ? await decode(file, secret) : null;
+        let file = picked ?? back;
+        let found = await open(file);
+        // The record that came back with the phone wins over a chosen copy of the same record that holds less.
+        const other = picked && back ? await open(back) : null;
+        if (
+            other &&
+            typeof other !== 'string' &&
+            other.whole &&
+            (found === null ||
+                typeof found === 'string' ||
+                !found.whole ||
+                (found.head.record === other.head.record && found.head.blocks < other.head.blocks))
+        ) {
+            file = back;
+            found = other;
+        }
+        if (!file || found === null || found === 'unreadable') return 'other';
+        if (found === 'newer') return found;
+        if (!found.whole) return 'damaged';
+        const {record, written} = found.head;
+        try {
+            // The key first: a record on the disk without its key cannot be opened.
+            await disk.writeLocal(
+                JSON.stringify({
+                    phone: crypto.randomUUID(),
+                    record,
+                    secret: toBase64(secret),
+                    // Giving the right key is a check of the printed key.
+                    checked: today(),
+                } satisfies Local),
+            );
+            if (file !== back) await disk.writeRecord(record + EXT, toBase64(file));
+        } catch {
+            return 'failed';
+        }
+        picked = null;
+        // Read again from the disk, as at a start: what is shown is what is kept.
+        opening = null;
+        return {day: dayOf(written), gate: await pass(title)};
     });

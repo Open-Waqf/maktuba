@@ -112,6 +112,17 @@ throwaway build made only for this.
 - The fake bridge has no real folder. Android's folder screen, Google Drive, and the job that runs with the app closed
   are seen on a phone only.
 
+## Bringing a record back
+
+- `tests/e2e/restore.spec.ts`: a copy brought back with the typed key and with a photo of it; a key with digits
+  missing, the key of another record, a file that is not a record, a copy cut short, a file screen closed or failing
+  (nothing is written in any of them); the record that Android brought back, which has no way around the key; the app
+  killed between the key and the record; no restore offered once something is written; the old phone that only shows
+  the record and says why when the owner tries to write.
+- `FolderCopyTest.java`: the numbers of the copies. The phone that takes a record over is not stopped by the copy it
+  came from, and the old one is stopped by the new copy.
+- The fake bridge has no file screen and no second phone. Both are seen on phones only.
+
 ## Phone flows and the fingerprint
 
 From the second flow on, the phone asks for the fingerprint or the screen lock at each restart of the app: five times
@@ -152,3 +163,17 @@ in a full run. Touch the sensor when it asks. The flows wait one minute for it.
   the same as the record, and nothing was left waiting.
 - Not tested on the phone: the job at the moment Android chooses by itself, a folder deleted in Drive, a folder that
   already holds a copy of the same record, a folder app other than Drive, the release build, Android 8 to 15.
+
+## Seen on the phone (31 December 2026, Moto G75 5G, Android 16): bringing a record back
+
+- The app's data was erased, after checking that the copy in Google Drive was the record on the phone, byte for byte.
+- On the empty app, the line under the button opened the restore. A copy was chosen in Android's file screen, from the
+  folder in Google Drive, and the key was given. The people and their entries came back.
+- The record on the phone was then the chosen file, byte for byte (same SHA-256). The phone's own file held a new
+  phone id, the key, and the day of the check.
+- The folder was chosen again. The copy was written beside the old one, as `maktuba-<record id>-2.mkt`. The old copy
+  and its `.old` were not touched.
+- The owner chose the `.old` copy without seeing it: the screen showed only the day, the same for both files. It now
+  shows the time too.
+- Not tested on the phone: the photo of the key during a restore, the old phone that only shows the record (it needs
+  two phones), Android's backup bringing the record back with this build, the time now shown on the screen.

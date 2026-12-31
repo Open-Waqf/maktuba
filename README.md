@@ -8,8 +8,9 @@ forgive a debt, take a repayment in another currency, note what was agreed, send
 statement as text, read the totals, and export the page to sign as PDF. Entries are kept in one
 **encrypted file**. Its key is locked by the phone and opens with the fingerprint or the screen lock, and it can be
 printed and checked. After each change, an encrypted copy is written into a folder you choose, for example in Google
-Drive. The way back from a copy is **not built yet**, so only the test app (Maktuba Dev) saves. Any other build refuses
-to save. Use invented data only.
+Drive. On a new phone, the record comes back from that copy, or from Android's own backup, with the printed key. The
+whole road has not been reviewed yet, so only the test app (Maktuba Dev) saves. Any other build refuses to save. Use
+invented data only.
 
 ## Development
 

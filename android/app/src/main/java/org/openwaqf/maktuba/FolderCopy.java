@@ -1,6 +1,7 @@
 package org.openwaqf.maktuba;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -36,21 +37,51 @@ final class FolderCopy {
         return name != null && name.matches("maktuba-[0-9a-f-]{36}(-[0-9]+)?\\.mkt");
     }
 
-    /**
-     * The name for the copy of this record ("<id>.mkt") in a folder this app has not written into yet.
-     * A file that already has the name was made by someone else, an earlier install for example, and
-     * may hold more than this phone does: it keeps its name, and ours gets a number.
-     */
-    static String freeName(List<String> names, String record) {
-        String id = record.substring(0, record.length() - ".mkt".length());
-        String name = "maktuba-" + id + ".mkt";
-        for (int n = 2; names.contains(name); n++) name = "maktuba-" + id + "-" + n + ".mkt";
-        return name;
+    private static String idOf(String record) {
+        return record.substring(0, record.length() - ".mkt".length());
     }
 
-    /** Whether the folder holds the copy of another record, or one of this record that is not ours. */
-    static boolean others(List<String> names, String mine) {
-        for (String name : names) if (isCopy(name) && !name.equals(mine)) return true;
+    /**
+     * Which copy of this record ("<id>.mkt") a file is: 1 for "maktuba-<id>.mkt", 2 for
+     * "maktuba-<id>-2.mkt", and so on. 0 when it is not a copy of this record.
+     */
+    static int number(String name, String record) {
+        String start = "maktuba-" + idOf(record);
+        if (!isCopy(name) || !name.startsWith(start)) return 0;
+        String rest = name.substring(start.length(), name.length() - ".mkt".length());
+        try {
+            return rest.isEmpty() ? 1 : Integer.parseInt(rest.substring(1));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /**
+     * The name for the copy of this record in a folder this app has not written into yet. A copy that
+     * is already there was made by someone else, an earlier install or the phone this record came from,
+     * and may hold more than this phone does: it keeps its name, and ours gets the next number.
+     */
+    static String freeName(List<String> names, String record) {
+        int last = 0;
+        for (String name : names) last = Math.max(last, number(name, record));
+        return "maktuba-" + idOf(record) + (last == 0 ? "" : "-" + (last + 1)) + ".mkt";
+    }
+
+    /** Whether the folder holds the copy of another record. */
+    static boolean others(List<String> names, String record) {
+        for (String name : names) if (isCopy(name) && number(name, record) == 0) return true;
+        return false;
+    }
+
+    /**
+     * Whether another phone now continues this record: the folder holds a copy of it with a higher
+     * number than ours, that this app did not write. A phone that takes a record over writes its copy
+     * beside the old one, under the next number, so the old phone sees it here without opening anything,
+     * and the new phone is not stopped by the old copy.
+     */
+    static boolean movedOn(List<String> names, String record, String mine, Collection<String> ours) {
+        int my = number(mine, record);
+        for (String name : names) if (number(name, record) > my && !ours.contains(name)) return true;
         return false;
     }
 

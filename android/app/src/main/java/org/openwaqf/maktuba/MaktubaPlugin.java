@@ -35,8 +35,10 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.UnrecoverableKeyException;
@@ -450,6 +452,7 @@ public class MaktubaPlugin extends Plugin {
         answer.put("problem", prefs.getString(CopyJob.PROBLEM, ""));
         answer.put("last", prefs.getLong(CopyJob.LAST, 0));
         answer.put("note", prefs.getBoolean(CopyJob.NOTE, false));
+        answer.put("moved", prefs.getBoolean(CopyJob.MOVED, false));
         return answer;
     }
 
@@ -508,7 +511,8 @@ public class MaktubaPlugin extends Plugin {
             if (old != null && !old.equals(tree.toString())) {
                 CopyJob.Tree.letGo(getContext(), Uri.parse(old));
                 // Another folder: what is in it was not written by this app.
-                edit.remove(CopyJob.FILE).remove(CopyJob.SIZE).remove(CopyJob.LAST).remove(CopyJob.NOTE);
+                edit.remove(CopyJob.FILE).remove(CopyJob.OURS).remove(CopyJob.SIZE).remove(CopyJob.LAST);
+                edit.remove(CopyJob.NOTE).remove(CopyJob.MOVED);
             }
             edit.putString(CopyJob.TREE, tree.toString()).putBoolean(CopyJob.ASKED, true).remove(CopyJob.PROBLEM).commit();
         }
@@ -537,6 +541,56 @@ public class MaktubaPlugin extends Plugin {
                 CopyJob.run(getContext());
             }
             call.resolve(copyAnswer(CopyJob.prefs(getContext())));
+        });
+    }
+
+    /** Looks into the folder: does another phone continue this record? Answers with the state. */
+    @PluginMethod
+    public void copyLook(PluginCall call) {
+        copying.execute(() -> {
+            CopyJob.look(getContext());
+            call.resolve(copyAnswer(CopyJob.prefs(getContext())));
+        });
+    }
+
+    /** A record is far smaller than this. A bigger file is not read into memory. */
+    private static final int PICK_LIMIT = 32 * 1024 * 1024;
+
+    /**
+     * Opens Android's file screen for the owner to choose a copy of a record, and gives its content.
+     * Nothing is written. Rejects with "cancelled" when no file was chosen, "failed" when it cannot be read.
+     */
+    @PluginMethod
+    public void recordPick(PluginCall call) {
+        try {
+            Intent ask = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            startActivityForResult(call, ask, "recordPicked");
+        } catch (RuntimeException e) {
+            call.reject("No file screen on this phone", KeyVault.FAILED);
+        }
+    }
+
+    @ActivityCallback
+    private void recordPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri file = result.getData() == null ? null : result.getData().getData();
+        if (file == null) {
+            call.reject("No file was chosen", KeyVault.CANCELLED);
+            return;
+        }
+        copying.execute(() -> {
+            try (InputStream in = getContext().getContentResolver().openInputStream(file)) {
+                if (in == null) throw new IOException("Not opened");
+                ByteArrayOutputStream all = new ByteArrayOutputStream();
+                byte[] part = new byte[64 * 1024];
+                for (int n = in.read(part); n >= 0; n = in.read(part)) {
+                    all.write(part, 0, n);
+                    if (all.size() > PICK_LIMIT) throw new IOException("Too big");
+                }
+                call.resolve(new JSObject().put("data", Base64.encodeToString(all.toByteArray(), Base64.NO_WRAP)));
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                call.reject("The file could not be read", KeyVault.FAILED);
+            }
         });
     }
 

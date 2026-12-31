@@ -18,7 +18,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The copy of the record outside the phone. The app writes it after each change. When that fails, or
@@ -36,6 +38,8 @@ public class CopyJob extends JobService {
     /** The folder was deleted, or the right on it was taken away. */
     static final String GONE = "gone";
     static final String FAILED = "failed";
+    /** Another phone continues the record: this one no longer writes. */
+    static final String MOVED = "moved";
 
     static final String TREE = "tree";
     /** The name of our copy in the folder. */
@@ -50,6 +54,8 @@ public class CopyJob extends JobService {
     static final String PROBLEM = "problem";
     /** When the last copy was written, in milliseconds. */
     static final String LAST = "last";
+    /** Every name this app gave its copy in this folder. */
+    static final String OURS = "ours";
     /** How many bytes the last copy had. A record only grows. */
     static final String SIZE = "size";
     /** The folder holds another copy, and the owner has not been told yet. */
@@ -85,16 +91,27 @@ public class CopyJob extends JobService {
                 if (folder == null) result = GONE;
                 else {
                     String file = prefs.getString(FILE, null);
+                    List<String> names = folder.names();
+                    if (file != null && movedOn(prefs, names, record)) {
+                        prefs.edit().putBoolean(MOVED, true).putBoolean(PENDING, false).remove(PROBLEM).commit();
+                        scheduler(context).cancel(JOB);
+                        return MOVED;
+                    }
                     // A record shorter than its last copy is not the one that was copied (it came back from
                     // an older backup, for example). The longer copy stays, and this one gets a name of its own.
                     if (bytes.length < prefs.getLong(SIZE, 0)) file = null;
                     if (file == null) {
-                        List<String> names = folder.names();
                         file = FolderCopy.freeName(names, record);
                         // Kept before the first write: a copy written and then forgotten would look
                         // like someone else's the next time.
-                        boolean note = FolderCopy.others(names, file);
-                        prefs.edit().putString(FILE, file).putBoolean(NOTE, note).commit();
+                        Set<String> ours = ours(prefs);
+                        ours.add(file);
+                        prefs
+                            .edit()
+                            .putString(FILE, file)
+                            .putStringSet(OURS, ours)
+                            .putBoolean(NOTE, FolderCopy.others(names, record))
+                            .commit();
                     }
                     FolderCopy.put(folder, file, bytes);
                     size = bytes.length;
@@ -112,6 +129,36 @@ public class CopyJob extends JobService {
         // A folder that is gone comes back only when the owner chooses one: no use trying alone.
         if (!result.equals(FAILED)) scheduler(context).cancel(JOB);
         return result;
+    }
+
+    /** The names this app gave its copy in the folder. */
+    private static Set<String> ours(SharedPreferences prefs) {
+        Set<String> ours = new HashSet<>(prefs.getStringSet(OURS, new HashSet<>()));
+        String file = prefs.getString(FILE, null);
+        if (file != null) ours.add(file);
+        return ours;
+    }
+
+    private static boolean movedOn(SharedPreferences prefs, List<String> names, String record) {
+        return FolderCopy.movedOn(names, record, prefs.getString(FILE, ""), ours(prefs));
+    }
+
+    /**
+     * Looks into the folder, without writing: does another phone continue this record? Remembered until
+     * the next look. A folder that does not answer changes nothing.
+     */
+    static synchronized void look(Context context) {
+        SharedPreferences prefs = prefs(context);
+        String tree = prefs.getString(TREE, null);
+        String record = prefs.getString(RECORD, null);
+        if (tree == null || record == null || prefs.getString(FILE, null) == null) return;
+        try {
+            Tree folder = Tree.open(context, Uri.parse(tree));
+            if (folder == null) return;
+            prefs.edit().putBoolean(MOVED, movedOn(prefs, folder.names(), record)).commit();
+        } catch (IOException | RuntimeException e) {
+            // Not now.
+        }
     }
 
     private static JobScheduler scheduler(Context context) {

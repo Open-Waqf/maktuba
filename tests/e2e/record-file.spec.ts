@@ -137,7 +137,8 @@ test('a record that does not open is never written over', async ({page}) => {
     // A record that came back without any key (Android's backup on a new phone).
     await set(page, 'maktuba.local', null);
     await openApp(page);
-    await expect(page.getByTestId('record-problem')).toBeVisible();
+    // It waits for the owner's key (tests/e2e/restore.spec.ts).
+    await expect(page.getByTestId('restore-came')).toBeVisible();
     await expect(page.getByTestId('add')).toHaveCount(0);
     expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['maktuba.record']);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('maktuba.record') ?? '{}').data)).toBe(

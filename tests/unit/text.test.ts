@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {dayInMonth, dayText, monthText, toDay} from '../../src/lib/day';
+import {clockText, dayInMonth, dayOf, dayText, monthText, toDay} from '../../src/lib/day';
 import {applyLocale} from '../../src/lib/i18n';
 import {parseAmount} from '../../src/lib/money/amount';
 import type {Entry} from '../../src/lib/money/entry';
@@ -47,6 +47,12 @@ describe('days', () => {
     it('uses the calendar of the phone, not UTC', () => {
         expect(toDay(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05');
         expect(toDay(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
+    });
+    it('gives the day and the time of a moment on the clock of the phone', () => {
+        const moment = new Date(2026, 11, 31, 9, 5).toISOString();
+        expect(dayOf(moment)).toBe('2026-12-31');
+        expect(clockText(moment)).toBe('09:05');
+        expect(clockText(new Date(2026, 0, 1, 23, 59).toISOString())).toBe('23:59');
     });
     it('writes the day in words, with the year only when it is another one', () => {
         expect(dayText('2026-12-27', 'en', '2026-12-28')).toBe('27 December');

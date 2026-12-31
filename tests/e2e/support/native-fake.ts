@@ -34,6 +34,8 @@ const METHODS: Record<string, string[]> = {
         'copyMark',
         'copyFolder',
         'copyNow',
+        'copyLook',
+        'recordPick',
         'recordSend',
     ],
 };
@@ -134,6 +136,7 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                             problem: '',
                             last: 0,
                             note: false,
+                            moved: false,
                         };
                         const keep = () => localStorage.setItem('maktuba.copy', JSON.stringify(copy));
                         const folder = localStorage.getItem('fake.folder');
@@ -147,6 +150,12 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                                     code: folder === 'none' ? 'failed' : 'cancelled',
                                 });
                             Object.assign(copy, {folder: true, asked: true, problem: ''});
+                        }
+                        // "moved": the folder holds the copy of another phone that continues this record.
+                        if (folder === 'moved' && copy.folder && method !== 'copyState') {
+                            Object.assign(copy, {moved: true, pending: false});
+                            keep();
+                            return copy;
                         }
                         if (method === 'copyNow' && copy.folder) {
                             copy.pending = true;
@@ -168,8 +177,19 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                             }
                         }
                         // Only looking changes nothing: a test may still say what kind of phone this is.
-                        if (method !== 'copyState') keep();
+                        if (method !== 'copyState' && method !== 'copyLook') keep();
                         return copy;
+                    }
+                    // The file screen of the fake phone: "fake.pick" is "cancel" (no file chosen) or "fails"
+                    // (a file that cannot be read). Otherwise the file is "fake.file", in base64.
+                    if (method === 'recordPick') {
+                        const pick = localStorage.getItem('fake.pick');
+                        const data = localStorage.getItem('fake.file');
+                        if (pick === 'cancel' || pick === 'fails' || !data)
+                            throw Object.assign(new Error('No file'), {
+                                code: pick === 'cancel' ? 'cancelled' : 'failed',
+                            });
+                        return {data};
                     }
                     if (method === 'recordSend' && localStorage.getItem('fake.send') === 'fails')
                         throw new Error('The share menu did not open');
