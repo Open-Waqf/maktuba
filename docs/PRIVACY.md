@@ -46,6 +46,10 @@ What Maktuba keeps, where, and what leaves the phone.
   kept, and the "doubtful" mark. It is made only when you tap, by your phone's own print screen, where you choose a
   printer or a place for the PDF. The PDF is **not encrypted**: who has it can read it. Your name is typed by you, for
   this page only.
+- **Old records brought in.** The app can read old records pasted as text. It offers a request to copy into an AI app
+  of your choice, which can prepare that text from a photo or a sheet. That AI app, and the company behind it, then
+  see the records you give it. Maktuba sends it nothing: you copy the request out and paste the answer in. The lines
+  can also be typed by hand, with no other app.
 - **What is read from the phone.** The country in its settings, to suggest the first currency. It is not kept.
 - **No internet.** The app does not have the internet permission, so it cannot send anything by itself.
 - **No tracking.** No analytics, crash reporting or advertising library is inside. `npm run check:android` reads

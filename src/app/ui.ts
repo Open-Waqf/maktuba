@@ -52,15 +52,21 @@ export interface Add {
 }
 
 /** What the last tap on Save did. The entry is the one that "Correct" opens; a forgiven debt has none. */
-export type Saved = {readonly entry: Movement} | 'forgiven' | 'cancelled' | null;
+export type Saved = {readonly entry: Movement} | {readonly brought: number} | 'forgiven' | 'cancelled' | null;
 
 /** The short line after a save. */
 export const savedLine = (saved: Saved, correct: (entry: Movement) => void) =>
     saved
         ? html`<div class="saved" role="status" id="saved" data-testid="saved">
-              <span>${t(saved === 'cancelled' ? 'home.cancelled' : 'home.saved')}</span>
+              <span>
+                  ${
+                      typeof saved === 'object' && 'brought' in saved
+                          ? t('import.done', {count: saved.brought})
+                          : t(saved === 'cancelled' ? 'home.cancelled' : 'home.saved')
+                  }
+              </span>
               ${
-                  typeof saved === 'string'
+                  typeof saved === 'string' || 'brought' in saved
                       ? nothing
                       : html`<button id="saved-correct" data-testid="saved-correct" @click=${() => correct(saved.entry)}>
                             ${t('home.correct')}

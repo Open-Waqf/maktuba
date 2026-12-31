@@ -105,6 +105,18 @@ guard against a full card or account number, and the page. `tests/e2e/family.spe
 changing and removing a line, the guard, a person taken from the record, a save that fails, the whole record on one
 page in English and Arabic, and a phone the record has left.
 
+## Bringing in old records
+
+The format is two fixed lines (`maktuba-import-1`, then the column names) and one line per entry. `src/lib/import.ts`
+reads it and never writes. Each entry's id is worked out from what its line says, so the same text twice adds nothing.
+
+`tests/unit/import.test.ts`: the answer of an AI app with talk around a code block, commas, tabs and quoted fields,
+every reason a line is refused (an amount like `1,500` is refused, not guessed), Arabic names and digits, the limit
+of 5,000 lines, a name already in the record, the same text twice, two lines that say the same, and an entry brought
+in and then cancelled. `tests/e2e/import.spec.ts`: the request copied, the list shown before anything is written, all
+entries saved in one write or none, a text that is not in the format, bad lines with their reason, the format screen,
+a save that fails, Arabic, and a phone the record has left.
+
 ## What Android does, and the code relies on
 
 Found on a real phone. A change to the code around these needs a phone to check it.

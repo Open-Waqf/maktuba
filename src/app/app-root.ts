@@ -28,6 +28,9 @@ import type {PersonPage} from './person-page';
 import './person-page';
 import type {StatementPage} from './statement-page';
 import './statement-page';
+import type {ImportPlan} from '../lib/import';
+import type {ImportPage} from './import-page';
+import './import-page';
 import type {NotePage} from './note-page';
 import type {LanguagePage, SettingsPage} from './settings-page';
 import './note-page';
@@ -72,7 +75,7 @@ const OPENING_MS = 3000;
 const AWAY_MS = 60_000;
 
 /** A screen about the key or the copy, over home. */
-type Panel = 'settings' | 'language' | 'folder' | 'key' | 'sheet' | 'check' | 'copy' | 'restore';
+type Panel = 'settings' | 'language' | 'folder' | 'import' | 'key' | 'sheet' | 'check' | 'copy' | 'restore';
 
 /** The entry being written: with this person or none yet, correcting one, or closing a balance. */
 interface Writing {
@@ -193,12 +196,13 @@ export class AppRoot extends LocalizedElement {
     @query('mk-totals') private totals!: TotalsPage | null;
     @query('mk-statement') private statement!: StatementPage | null;
     @query(
-        'mk-settings, mk-language, mk-copy-folder, mk-key, mk-key-sheet, mk-key-check, mk-copy, mk-restore',
+        'mk-settings, mk-language, mk-copy-folder, mk-import, mk-key, mk-key-sheet, mk-key-check, mk-copy, mk-restore',
     )
     private keyScreen!:
         | SettingsPage
         | LanguagePage
         | CopyFolder
+        | ImportPage
         | KeyPage
         | KeySheet
         | KeyCheck
@@ -537,6 +541,15 @@ export class AppRoot extends LocalizedElement {
         this.editing = null;
     }
 
+    /** Old records, all of them or none. Then home, which says how many came in. */
+    private async bringIn({detail}: CustomEvent<ImportPlan>) {
+        if (this.saving || !detail.lines.length || !(await this.store(detail.changes))) return;
+        this.panel = [];
+        this.tab = 'debts';
+        this.say({brought: detail.lines.length});
+        void this.scrollBack();
+    }
+
     private async keepNote(e: CustomEvent<Change[]>) {
         if (this.saving || !this.noting || !(await this.store(e.detail))) return;
         this.noting = null;
@@ -692,6 +705,14 @@ export class AppRoot extends LocalizedElement {
                 @mk-close=${this.closePanel}
             ></mk-key>`;
         if (panel === 'language') return html`<mk-language @mk-close=${this.closePanel}></mk-language>`;
+        if (panel === 'import')
+            return html`<mk-import
+                .record=${this.record}
+                .failed=${this.failed}
+                .busy=${this.saving}
+                @mk-import=${this.bringIn}
+                @mk-close=${this.closePanel}
+            ></mk-import>`;
         if (panel === 'folder' && this.copy)
             return html`<mk-copy-folder
                 .copy=${this.copy}
@@ -703,6 +724,12 @@ export class AppRoot extends LocalizedElement {
             return html`<mk-settings
                 .status=${this.keyStatus}
                 .copy=${this.copy}
+                .canImport=${!this.copy?.moved && !this.health.problem}
+                @mk-open-import=${() => {
+                    if (this.refuse()) return;
+                    this.failed = false;
+                    this.panel = [...this.panel, 'import'];
+                }}
                 .record=${this.copy !== null && this.record.written > 0}
                 @mk-key=${this.openKey}
                 @mk-language=${() => {

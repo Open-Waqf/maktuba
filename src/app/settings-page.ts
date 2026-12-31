@@ -72,6 +72,8 @@ export class SettingsPage extends LocalizedElement {
     @property({attribute: false}) status!: KeyStatus;
     /** The copy outside the phone. Null where there is none to speak of. */
     @property({attribute: false}) copy: CopyState | null = null;
+    /** Old records can be brought in: this phone may write. */
+    @property({type: Boolean}) canImport = false;
     /** There is a record on this phone that can be sent. */
     @property({type: Boolean}) record = false;
 
@@ -196,6 +198,25 @@ export class SettingsPage extends LocalizedElement {
                         </div>
                     </div>
                 </div>
+                ${
+                    this.canImport
+                        ? html`<h2>${t('settings.advanced')}</h2>
+                              <div class="list">
+                                  <button
+                                      class="item"
+                                      id="open-import"
+                                      data-testid="open-import"
+                                      @click=${() => this.tell('mk-open-import')}
+                                  >
+                                      <span class="main">
+                                          ${t('import.title')}
+                                          <small>${t('import.row_what')}</small>
+                                      </span>
+                                      <span class="flip">${forwardIcon}</span>
+                                  </button>
+                              </div>`
+                        : nothing
+                }
             </div>
         `;
     }

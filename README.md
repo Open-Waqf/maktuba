@@ -10,6 +10,8 @@ What it does:
 - Send one person their entries as text, read the totals, and print the page to sign, or save it as PDF.
 - Write what your family must find: who to call first, where the papers are, where the money is, what you have not
   fulfilled yet.
+- Bring in old records from a notebook, a sheet or another app, as lines of text. An AI app can prepare the lines
+  from a ready request. The app shows what it read before it writes anything.
 - Everything is kept in one **encrypted file**. Its key is locked by the phone and opens with the fingerprint or the
   screen lock. It can be printed and checked.
 - After each change, an encrypted copy is written into a folder you choose, for example in Google Drive. On a new
@@ -64,6 +66,7 @@ real entries in it.
 - `src/lib/record.ts`: everything the screens show, worked out from the list of changes.
 - `src/lib/`: other logic without a screen. `sentences.ts` says a balance in words, `statement.ts` writes the text
   sent to one person, `page.ts` the page to print and sign.
+- `src/lib/import.ts`: reads old records pasted as text, and works out what they would add.
 - `src/app/`: the screens, and `native.ts` for everything Android.
 - `src/lib/record-file.ts`: the encrypted record file ([docs/RECORD-FILE.md](docs/RECORD-FILE.md)).
 - `src/app/record-store.ts`: reads and writes that file. "Saved" is said only when the new file is on the disk.
