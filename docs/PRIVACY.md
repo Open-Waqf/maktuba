@@ -5,8 +5,17 @@ Maktuba is being built. This page describes what the current version does, and g
 - **What is kept.** Your language and theme, on your phone. Your entries are in one encrypted file, in the app's own
   folder. Without the key, the file shows its format, two ids made at random, two dates, and the number and size of the
   changes. Never a name or an amount.
-- **The key is not protected yet.** It sits in a private file next to the record, so someone holding the unlocked
-  phone with developer tools could read it. Until the key is locked behind the fingerprint, only the test app (Maktuba
+- **The key.** It is made on your phone and never leaves it, except on the sheet you print. The phone's secure
+  hardware locks it: the app opens only after your fingerprint or your screen lock, at each start and after one minute
+  away. Until you have checked your printed key, the phone also keeps the key unlocked in a private file of the app,
+  so that removing the screen lock cannot lose your record. That spare is removed once the key is checked.
+- **A phone with no screen lock** cannot protect the key. The app still works, and says so in red in the settings:
+  anyone who holds the phone can open the record.
+- **The printed sheet** holds the key as digits and as a QR code. It is made only when you tap, by your phone's own
+  print screen. Whoever has the sheet and a copy of the record can read it.
+- **The list of recent apps** shows no picture of the record. On Android 12 and older this also blocks screenshots
+  inside the app.
+- **Not finished.** The copy outside the phone and the way back from it are not built yet. Only the test app (Maktuba
   Dev) saves: use invented data only. Any other build refuses to save entries.
 - **Phone numbers** are typed by you. The app does not read your contacts, and never calls: the phone button opens
   your phone's own dialler with the number, and you decide.

@@ -13,3 +13,4 @@ appId: ${APP_ID}
 - runFlow: flows/07-statement.yaml
 - runFlow: flows/08-totals.yaml
 - runFlow: flows/09-export.yaml
+- runFlow: flows/10-key.yaml

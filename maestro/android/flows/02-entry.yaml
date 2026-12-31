@@ -28,12 +28,13 @@ appId: ${APP_ID}
     notVisible:
       id: "saved"
     timeout: 15000
+# From here on the phone asks for the fingerprint or the screen lock at each restart: touch the sensor.
 - stopApp
 - launchApp
 - extendedWaitUntil:
     visible:
       id: "group-owedToMe"
-    timeout: 20000
+    timeout: 60000
 # Android Back closes the keyboard, then the list of people, not the app.
 - tapOn:
     id: "add"

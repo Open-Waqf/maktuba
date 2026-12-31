@@ -3,7 +3,8 @@
 # Starts from the person left by 04-notes.yaml (500 owed to the owner).
 appId: ${APP_ID}
 ---
-- launchApp
+- launchApp:
+    stopApp: false
 - extendedWaitUntil:
     visible:
       id: "group-owedToMe"
@@ -24,11 +25,16 @@ appId: ${APP_ID}
     notVisible:
       id: "saved"
     timeout: 15000
+# The phone asks for the fingerprint or the screen lock here: touch the sensor.
 - stopApp
 - launchApp
 - extendedWaitUntil:
     visible:
       id: "group-owedToMe"
-    timeout: 20000
+    timeout: 60000
 - tapOn: "Karim.*"
 - assertVisible: "(?s).*400.*"
+# Back to the home screen, where the next flow starts.
+- back
+- assertVisible:
+    id: "add"

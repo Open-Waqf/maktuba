@@ -90,6 +90,12 @@ export const read = async (page: Page, id: string) => bare(await page.getByTestI
 
 const SAMPLE_PHONE = '22222222-2222-4222-8222-222222222222';
 
+/** The key in the phone's own file: as it is, or as the fake phone locks it (written backwards). */
+export function keyIn(local: string): string {
+    const {secret, locked} = JSON.parse(local) as {secret?: string; locked?: {data: string}};
+    return secret ?? [...(locked?.data ?? '')].reverse().join('');
+}
+
 /** Everything in the record file of the page, opened with its key. */
 export async function stored(page: Page): Promise<readonly Change[]> {
     const {local, record} = await page.evaluate(() => ({
@@ -97,7 +103,7 @@ export async function stored(page: Page): Promise<readonly Change[]> {
         record: localStorage.getItem('maktuba.record'),
     }));
     if (!local || !record) return [];
-    const found = await decode(fromBase64(JSON.parse(record).data), fromBase64(JSON.parse(local).secret));
+    const found = await decode(fromBase64(JSON.parse(record).data), fromBase64(keyIn(local)));
     if (typeof found === 'string' || !found.whole || found.unread)
         throw new Error('The record file is damaged');
     return found.changes;

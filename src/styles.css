@@ -16,6 +16,8 @@
     --soft: #e3ecf6;
     --warn: #7a4300;
     --warn-bg: #fff1d9;
+    --danger: #a3201a; /* a risk the owner must know about */
+    --danger-bg: #fde7e4;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -32,6 +34,8 @@
         --soft: #1a2a3d;
         --warn: #ffc670;
         --warn-bg: #3a2b0e;
+        --danger: #ffa399;
+        --danger-bg: #40150f;
     }
 }
 
@@ -48,6 +52,8 @@
     --soft: #1a2a3d;
     --warn: #ffc670;
     --warn-bg: #3a2b0e;
+    --danger: #ffa399;
+    --danger-bg: #40150f;
 }
 
 :root {

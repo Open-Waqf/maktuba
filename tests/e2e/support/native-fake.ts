@@ -26,6 +26,9 @@ const METHODS: Record<string, string[]> = {
         'recordOpen',
         'recordWrite',
         'localWrite',
+        'keyState',
+        'keyLock',
+        'keyOpen',
     ],
 };
 
@@ -33,6 +36,8 @@ export type FakePhone = {
     testBuild?: boolean;
     currency?: string;
     print?: 'stopped' | 'fails' | 'waits' | 'late';
+    /** The phone has no screen lock. */
+    noLock?: boolean;
 };
 
 export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
@@ -83,6 +88,24 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                         if (kill === 'after the record') await dead();
                         return {};
                     }
+                    // The secure hardware of the fake phone. "fake.prompt" says how the next prompts end:
+                    // "cancel" (the owner closes it), "lost" (the phone's key is gone) or "broken" (the phone
+                    // cannot lock a key at all). The locked key
+                    // is the key written backwards: enough to tell it from the key itself.
+                    const backwards = (text: unknown) => [...String(text)].reverse().join('');
+                    if (method === 'keyState')
+                        return {secure: !phone.noLock && localStorage.getItem('fake.secure') !== 'no'};
+                    if (method === 'keyLock' || method === 'keyOpen') {
+                        const ends = localStorage.getItem('fake.prompt');
+                        if (ends === 'broken' && method === 'keyLock')
+                            throw Object.assign(new Error('The key could not be locked'), {code: 'failed'});
+                        if (ends === 'cancel' || (ends === 'lost' && method === 'keyOpen'))
+                            throw Object.assign(new Error('Not opened'), {
+                                code: ends === 'lost' ? 'lost' : 'cancelled',
+                            });
+                        if (method === 'keyLock') return {data: backwards(options.secret), iv: 'fake'};
+                        return {secret: backwards(options.data)};
+                    }
                     if (method === 'about') return {testBuild: true, currency: 'MAD', ...phone};
                     if (method === 'print') {
                         if (phone.print === 'fails') throw new Error('The print screen did not open');
@@ -130,4 +153,13 @@ export async function nativeCalls(page: Page, plugin: string): Promise<NativeCal
 export async function pressBack(page: Page): Promise<number> {
     // biome-ignore lint/suspicious/noExplicitAny: reading the fake bridge
     return page.evaluate(() => (window as any).__fakeAndroid.fire('App', 'backButton', {canGoBack: false}));
+}
+
+/** The app goes to the background, or comes back. */
+export async function appActive(page: Page, isActive: boolean): Promise<void> {
+    await page.evaluate(
+        // biome-ignore lint/suspicious/noExplicitAny: reading the fake bridge
+        (a) => (window as any).__fakeAndroid.fire('App', 'appStateChange', {isActive: a}),
+        isActive,
+    );
 }

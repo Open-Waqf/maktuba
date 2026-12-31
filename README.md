@@ -6,8 +6,9 @@ No account, no server, no internet permission.
 **State: being built.** You can write an entry, open a person, correct or cancel an entry,
 forgive a debt, take a repayment in another currency, note what was agreed, send one person their
 statement as text, read the totals, and export the page to sign as PDF. Entries are kept in one
-**encrypted file**, but its key is **not locked behind the fingerprint yet**, so only the test app (Maktuba Dev) saves
-them. Any other build refuses to save. Use invented data only.
+**encrypted file**. Its key is locked by the phone and opens with the fingerprint or the screen lock, and it can be
+printed and checked. The copy outside the phone and the way back from it are **not built yet**, so only the test app
+(Maktuba Dev) saves. Any other build refuses to save. Use invented data only.
 
 ## Development
 

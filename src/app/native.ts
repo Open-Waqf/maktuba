@@ -10,6 +10,12 @@ export interface Found {
     readonly data: string | null;
 }
 
+/** The owner's key, locked by the phone's secure hardware. Useless without the fingerprint or the screen lock. */
+export interface Locked {
+    readonly data: string;
+    readonly iv: string;
+}
+
 /** The Android side: MaktubaPlugin.java. */
 interface MaktubaPlugin {
     setTheme(options: {theme: Theme}): Promise<void>;
@@ -20,6 +26,9 @@ interface MaktubaPlugin {
     recordOpen(options: {name?: string}): Promise<Found>;
     recordWrite(options: {name: string; data: string}): Promise<void>;
     localWrite(options: {text: string}): Promise<void>;
+    keyState(): Promise<{secure: boolean}>;
+    keyLock(options: {secret: string; title: string}): Promise<Locked>;
+    keyOpen(options: Locked & {title: string}): Promise<{secret: string}>;
     about(): Promise<{testBuild: boolean; currency: string}>;
 }
 const Maktuba = registerPlugin<MaktubaPlugin>('Maktuba');
@@ -75,6 +84,7 @@ const worked = (doing: Promise<unknown>): Promise<boolean> =>
  * Maktuba sends nothing. False when the menu could not open.
  */
 export async function shareText(text: string): Promise<boolean> {
+    sentOut = true;
     if (isNative()) return worked(Maktuba.share({text}));
     if (!navigator.share) return false;
     // Closing the browser's menu is not a failure.
@@ -96,11 +106,74 @@ export async function copyText(text: string): Promise<boolean> {
  */
 export async function printPage(html: string, name: string): Promise<'done' | 'stopped' | 'failed'> {
     if (!isNative()) return 'failed';
+    sentOut = true;
     return Maktuba.print({html, name}).then(
         ({done}) => (done ? 'done' : 'stopped'),
         () => 'failed',
     );
 }
+
+/** The app itself sent the owner to another screen (print, share), who is still there or just back. */
+let sentOut = false;
+
+/**
+ * Tells when the owner comes back to the app, and when the app was left for `ms` or longer. Time spent
+ * in the print or share screen that the app opened does not count: the owner is still at work.
+ */
+export function onAway(ms: number, tooLong: () => void, back: () => void): void {
+    if (!isNative()) return;
+    let leftAt = 0;
+    let timer = 0;
+    const check = () => {
+        if (!leftAt || sentOut || Date.now() - leftAt < ms) return;
+        leftAt = 0;
+        tooLong();
+    };
+    // A tap in the app: the owner did not leave through that screen after all.
+    window.addEventListener('pointerdown', () => (sentOut = false), {capture: true, passive: true});
+    void App.addListener('appStateChange', ({isActive}) => {
+        clearTimeout(timer);
+        if (!isActive) {
+            leftAt = Date.now();
+            // Covered while still away, when Android lets the timer run: nothing to see on return.
+            timer = window.setTimeout(check, ms);
+            return;
+        }
+        check();
+        leftAt = 0;
+        sentOut = false;
+        back();
+    });
+}
+
+/**
+ * The phone's secure hardware. It keeps a key of its own that works only after the fingerprint or the
+ * screen lock, and locks the owner's key with it. In a browser there is none: the key stays as it is.
+ */
+export const vault = {
+    /** Whether the phone has a screen lock. Without one, nothing on the phone can protect the key. */
+    async secure(): Promise<boolean> {
+        if (!isNative()) return false;
+        return Maktuba.keyState().then(
+            ({secure}) => secure === true,
+            () => false,
+        );
+    },
+    /** Shows the phone's prompt, then gives the key locked. "failed": the phone could not, whatever the owner did. */
+    async lock(secret: string, title: string): Promise<Locked | 'cancelled' | 'failed'> {
+        return Maktuba.keyLock({secret, title}).then(
+            ({data, iv}) => (data && iv ? {data, iv} : 'failed'),
+            (e: unknown) => ((e as {code?: string} | null)?.code === 'failed' ? 'failed' : 'cancelled'),
+        );
+    },
+    /** Shows the phone's prompt, then gives the key. "lost": the phone can never open it again. */
+    async open({data, iv}: Locked, title: string): Promise<{secret: string} | 'cancelled' | 'lost'> {
+        return Maktuba.keyOpen({data, iv, title}).then(
+            ({secret}) => (secret ? {secret} : 'cancelled'),
+            (e: unknown) => ((e as {code?: string} | null)?.code === 'lost' ? 'lost' : 'cancelled'),
+        );
+    },
+};
 
 const BROWSER = {local: 'maktuba.local', record: 'maktuba.record'};
 

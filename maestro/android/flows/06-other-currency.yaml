@@ -3,7 +3,8 @@
 # same in every language.
 appId: ${APP_ID}
 ---
-- launchApp
+- launchApp:
+    stopApp: false
 - extendedWaitUntil:
     visible:
       id: "group-owedToMe"
@@ -33,12 +34,17 @@ appId: ${APP_ID}
     notVisible:
       id: "saved"
     timeout: 15000
+# The phone asks for the fingerprint or the screen lock here: touch the sensor.
 - stopApp
 - launchApp
 - extendedWaitUntil:
     visible:
       id: "group-owedToMe"
-    timeout: 20000
+    timeout: 60000
 - tapOn: "Karim.*"
 - assertVisible: "(?s).*250.*"
 - assertVisible: "(?s).*20.KWD.*"
+# Back to the home screen, where the next flow starts.
+- back
+- assertVisible:
+    id: "add"

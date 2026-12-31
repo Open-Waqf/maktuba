@@ -3,7 +3,8 @@
 # Starts from what is left by 08-totals.yaml.
 appId: ${APP_ID}
 ---
-- launchApp
+- launchApp:
+    stopApp: false
 - extendedWaitUntil:
     visible:
       id: "open-export"

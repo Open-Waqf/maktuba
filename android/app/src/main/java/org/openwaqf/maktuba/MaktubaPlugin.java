@@ -1,21 +1,27 @@
 package org.openwaqf.maktuba;
 
+import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PersistableBundle;
 import android.print.PrintAttributes;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.print.PrintJob;
 import android.print.PrintJobInfo;
 import android.print.PrintManager;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.util.Base64;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
+import androidx.fragment.app.FragmentActivity;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -25,9 +31,14 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.UnrecoverableKeyException;
 import java.util.Arrays;
 import java.util.Currency;
 import java.util.Locale;
+import javax.crypto.AEADBadTagException;
+import javax.crypto.Cipher;
+import javax.crypto.SecretKey;
 
 /** What the app needs from Android and Capacitor does not offer. Called from src/app/native.ts. */
 @CapacitorPlugin(name = "Maktuba")
@@ -224,6 +235,113 @@ public class MaktubaPlugin extends Plugin {
             call.resolve();
         } catch (IOException | RuntimeException e) {
             call.reject("Not written");
+        }
+    }
+
+    /** Whether the phone has a screen lock. Without one, nothing on the phone can protect the key. */
+    @PluginMethod
+    public void keyState(PluginCall call) {
+        KeyguardManager guard = getContext().getSystemService(KeyguardManager.class);
+        call.resolve(new JSObject().put("secure", guard != null && guard.isDeviceSecure()));
+    }
+
+    private interface Passed {
+        /** Runs after the fingerprint or the screen lock passed. The cipher is the one to use. */
+        void run(Cipher cipher) throws GeneralSecurityException, IOException;
+    }
+
+    /**
+     * Shows the phone's own prompt, then runs `then`. On Android 11 and newer the prompt unlocks this
+     * one use of the key; before, the key works for a few seconds after it.
+     */
+    private void prompt(PluginCall call, Cipher cipher, Passed then) {
+        String title = call.getString("title", "Maktuba");
+        main.post(() -> {
+            try {
+                BiometricPrompt.AuthenticationCallback answer = new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        BiometricPrompt.CryptoObject used = result.getCryptoObject();
+                        try {
+                            then.run(used != null && used.getCipher() != null ? used.getCipher() : cipher);
+                        } catch (GeneralSecurityException | IOException | RuntimeException e) {
+                            call.reject("The key could not be used", isLost(e) ? KeyVault.LOST : KeyVault.FAILED);
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationError(int code, CharSequence message) {
+                        call.reject("Not opened", KeyVault.ended(code));
+                    }
+                };
+                BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(title)
+                    .setAllowedAuthenticators(KeyVault.accepted(Build.VERSION.SDK_INT))
+                    .build();
+                BiometricPrompt asking = new BiometricPrompt(
+                    (FragmentActivity) getActivity(),
+                    ContextCompat.getMainExecutor(getContext()),
+                    answer
+                );
+                if (cipher != null) asking.authenticate(info, new BiometricPrompt.CryptoObject(cipher));
+                else asking.authenticate(info);
+            } catch (RuntimeException e) {
+                call.reject("The prompt did not open", KeyVault.FAILED);
+            }
+        });
+    }
+
+    /** The phone's key was destroyed (the screen lock was removed), or is not the one that locked this. */
+    private static boolean isLost(Exception e) {
+        return (
+            e instanceof KeyPermanentlyInvalidatedException ||
+            e instanceof UnrecoverableKeyException ||
+            e instanceof AEADBadTagException
+        );
+    }
+
+    /**
+     * Locks the owner's key with a new key of the phone's secure hardware. Gives back what to keep:
+     * the locked key and its nonce. They are useless without the fingerprint or the screen lock.
+     * "failed" when the phone cannot do it: the app then opens as on a phone that cannot protect the key.
+     */
+    @PluginMethod
+    public void keyLock(PluginCall call) {
+        byte[] secret = Base64.decode(call.getString("secret", ""), Base64.NO_WRAP);
+        try {
+            SecretKey key = KeyVault.make();
+            boolean perUse = KeyVault.perUse(Build.VERSION.SDK_INT);
+            prompt(call, perUse ? KeyVault.toLock(key) : null, (given) -> {
+                Cipher cipher = given != null ? given : KeyVault.toLock(key);
+                JSObject kept = new JSObject();
+                kept.put("data", Base64.encodeToString(cipher.doFinal(secret), Base64.NO_WRAP));
+                kept.put("iv", Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP));
+                call.resolve(kept);
+            });
+        } catch (GeneralSecurityException | IOException | RuntimeException e) {
+            call.reject("The key could not be locked", KeyVault.FAILED);
+        }
+    }
+
+    /** Gives the owner's key back after the fingerprint or the screen lock. "lost" when the phone cannot any more. */
+    @PluginMethod
+    public void keyOpen(PluginCall call) {
+        try {
+            byte[] data = Base64.decode(call.getString("data", ""), Base64.NO_WRAP);
+            byte[] iv = Base64.decode(call.getString("iv", ""), Base64.NO_WRAP);
+            SecretKey key = KeyVault.find();
+            if (key == null) {
+                call.reject("The phone no longer has the key", KeyVault.LOST);
+                return;
+            }
+            boolean perUse = KeyVault.perUse(Build.VERSION.SDK_INT);
+            prompt(call, perUse ? KeyVault.toOpen(key, iv) : null, (given) -> {
+                Cipher cipher = given != null ? given : KeyVault.toOpen(key, iv);
+                String secret = Base64.encodeToString(cipher.doFinal(data), Base64.NO_WRAP);
+                call.resolve(new JSObject().put("secret", secret));
+            });
+        } catch (GeneralSecurityException | IOException | RuntimeException e) {
+            call.reject("The key could not be opened", isLost(e) ? KeyVault.LOST : KeyVault.FAILED);
         }
     }
 

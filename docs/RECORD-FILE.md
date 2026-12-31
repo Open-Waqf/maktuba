@@ -44,9 +44,35 @@ Android writes it as `<name>.new`, forces it to the disk, then puts it in place 
 (`SafeFile.java`). The app says "saved" only after that. If the app is killed at any moment, the file is the old one or
 the new one, whole. Saves wait their turn, so two at the same moment cannot lose one.
 
+## The key
+
+The key is made at the first save. It is kept in `local.json`, next to the record folder and outside what Android's
+backup takes.
+
+| In `local.json` | When |
+|---|---|
+| `secret`: the key as it is | From the first save. On a phone with no screen lock, always. |
+| `locked`: the key locked by the phone | From the next opening on a phone with a screen lock |
+| `checked`: a day | The owner typed the printed key and it was the right one |
+
+- **Locked by the phone.** A second key lives in the phone's secure hardware (Android Keystore, AES-256-GCM) and never
+  leaves it. It works only after the fingerprint or the screen lock. On Android 11 and newer each use asks by itself.
+  Android 8 to 10 cannot do that with a PIN, so there the key works for 15 seconds after the prompt (`KeyVault.java`).
+- **A new fingerprint does not destroy it.** Removing the screen lock does: Android then deletes what the hardware keeps.
+- **The spare.** `secret` stays next to `locked` until the key is checked, then goes at the next opening by the phone.
+  Without it, someone who removes the screen lock before printing the key would lose the record for good. With it, a
+  person who can read the app's private files on an unlocked phone can read the key during that time.
+- **The phone lost its key.** With the spare, the record opens and the key is locked again. Without it, the app asks
+  for the printed key. A typed key is taken only when it opens the record. Nothing on the disk changes before that.
+- **Printed.** 40 digits: the 128 bits as a number of 39 digits, then one check digit (Damm), which catches any single
+  wrong digit and any two neighbours swapped. The QR code holds `maktuba-key-1:` and the same 40 digits
+  (`src/lib/key.ts`).
+- **Opening.** The phone asks at each start, and after one minute away. Time in the print or share screen that the app
+  opened does not count. The lock screen then covers what was open: nothing typed is lost, and the record stays in
+  the app's memory until Android closes the app.
+
 ## Not yet
 
-- The key is in `local.json`, next to the record folder and outside what Android's backup takes. It is not locked
-  behind the fingerprint yet, so only the test app saves.
 - A record that comes back from a backup has no key on the phone: it shows as "could not be read" until the owner's
-  key can be typed.
+  key can be typed there.
+- The printed key cannot be checked with the camera yet, only by typing.

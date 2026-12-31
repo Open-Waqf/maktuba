@@ -1,6 +1,7 @@
 // ui.ts: small pieces shared by the screens.
 import {css, html, LitElement, nothing, svg, type TemplateResult} from 'lit';
 import {t} from '../lib/i18n';
+import {grouped, typedDigits} from '../lib/key';
 import type {Movement} from '../lib/money/entry';
 import type {Balance} from '../lib/money/ledger';
 import type {Person} from '../lib/record';
@@ -37,6 +38,9 @@ export const backIcon = icon(svg`<path d="M15 5l-7 7 7 7" />`);
 export const forwardIcon = icon(svg`<path d="M9 5l7 7-7 7" />`);
 export const phoneIcon = icon(
     svg`<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />`,
+);
+export const gearIcon = icon(
+    svg`<path d="M10.5 4.5L10.9 2.1L13.1 2.1L13.5 4.5L16.2 5.7L18.3 4.2L19.8 5.7L18.3 7.8L19.5 10.5L21.9 10.9L21.9 13.1L19.5 13.5L18.3 16.2L19.8 18.3L18.3 19.8L16.2 18.3L13.5 19.5L13.1 21.9L10.9 21.9L10.5 19.5L7.8 18.3L5.7 19.8L4.2 18.3L5.7 16.2L4.5 13.5L2.1 13.1L2.1 10.9L4.5 10.5L5.7 7.8L4.2 5.7L5.7 4.2L7.8 5.7z" /><circle cx="12" cy="12" r="3" />`,
 );
 export const checkIcon = icon(svg`<path d="M5 12.5l4.5 4.5L19 7.5" />`);
 
@@ -399,6 +403,47 @@ export const screenStyles = css`
         color: var(--warn);
         font-size: var(--size-s);
     }
+    .danger {
+        margin: 0 0 12px;
+        padding: 10px 12px;
+        border-radius: var(--round-m);
+        background: var(--danger-bg);
+        color: var(--danger);
+        font-size: var(--size-s);
+        font-weight: 600;
+    }
+    /* The key: always 0-9, left to right, in groups of four. */
+    .key {
+        margin: 0;
+        padding: 10px;
+        border: 1.5px solid var(--line);
+        border-radius: var(--round-m);
+        background: var(--card);
+        direction: ltr;
+        unicode-bidi: isolate;
+        font:
+            700 1rem/1.9 ui-monospace,
+            Menlo,
+            Consolas,
+            monospace;
+        letter-spacing: 0.05em;
+        text-align: center;
+        white-space: pre-line;
+    }
+    textarea.key {
+        display: block;
+        width: 100%;
+        min-height: 112px;
+        padding: 12px;
+        border-color: var(--field-line);
+        resize: none;
+        text-align: left;
+    }
+    textarea.key:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--soft);
+    }
     .after {
         margin-bottom: 12px;
         padding: 10px 12px;
@@ -559,3 +604,26 @@ export const screenStyles = css`
         margin-top: 8px;
     }
 `;
+
+/** The key in rows of four groups, as on the printed sheet. */
+export const keyRows = (digits: string): string[] => grouped(digits).match(/(?:\d{1,4} ?){1,4}/g) ?? [];
+
+/** Where the owner types the printed key. Any digits go in, Arabic ones too; the groups make themselves. */
+export const keyField = (typed: string, change: (typed: string) => void) =>
+    html`<label class="name" for="key-typed">${t('key.check_hint')}</label>
+        <textarea
+            class="key"
+            id="key-typed"
+            data-testid="key-typed"
+            inputmode="numeric"
+            autocomplete="off"
+            spellcheck="false"
+            .value=${typed}
+            @input=${(e: Event) => {
+                const field = e.target as HTMLTextAreaElement;
+                // Only while typing at the end: a correction in the middle keeps its place.
+                if (field.selectionStart === field.value.length)
+                    field.value = grouped(typedDigits(field.value).slice(0, 40));
+                change(field.value);
+            }}
+        ></textarea>`;

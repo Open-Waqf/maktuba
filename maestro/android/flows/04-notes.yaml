@@ -3,7 +3,8 @@
 # A notification that pops up at the top covers the name: if a tap there fails, run it again.
 appId: ${APP_ID}
 ---
-- launchApp
+- launchApp:
+    stopApp: false
 - extendedWaitUntil:
     visible:
       id: "group-owedToMe"
@@ -26,3 +27,7 @@ appId: ${APP_ID}
     id: "form-save"
 - assertVisible:
     id: "call"
+# Back to the home screen, where the next flow starts.
+- back
+- assertVisible:
+    id: "add"

@@ -15,11 +15,12 @@ import {
     settledOf,
 } from '../lib/record';
 import {isolate, moneyText, unreadSentence} from '../lib/sentences';
-import type {Health} from './record-store';
+import type {Health, KeyStatus} from './record-store';
 import {
     type Add,
     downIcon,
     forwardIcon,
+    gearIcon,
     LocalizedElement,
     plusIcon,
     type Saved,
@@ -112,6 +113,26 @@ export class HomePage extends LocalizedElement {
                 font-size: var(--size-s);
                 text-align: start;
             }
+            .export + .export {
+                margin-top: 8px;
+            }
+            .gear {
+                position: relative;
+            }
+            .gear .mark {
+                position: absolute;
+                top: -3px;
+                inset-inline-end: -3px;
+                display: grid;
+                place-items: center;
+                width: 20px;
+                height: 20px;
+                border-radius: 50%;
+                background: var(--danger);
+                color: var(--bg);
+                font-size: var(--size-xs);
+                font-weight: 800;
+            }
             .unread {
                 margin: 0 0 10px;
             }
@@ -142,6 +163,7 @@ export class HomePage extends LocalizedElement {
 
     @property({attribute: false}) record!: RecordView;
     @property({attribute: false}) health: Health = {problem: null, unread: 0};
+    @property({attribute: false}) keyStatus: KeyStatus = {made: false, checked: null, secure: true};
     @property({attribute: false}) saved: Saved = null;
     /** The list of settled people is unfolded. Kept above, so it survives a visit to a person. */
     @property({type: Boolean}) unfolded = false;
@@ -224,6 +246,31 @@ export class HomePage extends LocalizedElement {
         </button>`;
     }
 
+    /** Until the owner has proved to hold the printed key. */
+    private keyLine() {
+        const {made, checked} = this.keyStatus;
+        if (!made || checked) return nothing;
+        return html`<button class="export" id="check-key" data-testid="check-key" @click=${() => this.tell('mk-key')}>
+            <span>${t('key.unchecked')}</span>
+            <span class="flip">${forwardIcon}</span>
+        </button>`;
+    }
+
+    /** The way to the settings. A red mark when the phone has no screen lock: the reason is said there. */
+    private gear() {
+        const {secure} = this.keyStatus;
+        return html`<button
+            class="round gear"
+            id="open-settings"
+            data-testid="open-settings"
+            aria-label=${secure ? t('settings.title') : `${t('settings.title')}. ${t('key.nolock')}`}
+            @click=${() => this.tell('mk-settings')}
+        >
+            ${gearIcon}
+            ${secure ? nothing : html`<span class="mark" data-testid="no-lock-mark" aria-hidden="true">!</span>`}
+        </button>`;
+    }
+
     private settled() {
         const rows = settledOf(this.record);
         if (!rows.length) return nothing;
@@ -280,6 +327,7 @@ export class HomePage extends LocalizedElement {
                           </button>`
                         : nothing
                 }
+                ${this.gear()}
             </header>
             <div class="body">
                 ${
@@ -297,7 +345,7 @@ export class HomePage extends LocalizedElement {
                                     </p>`
                                   : nothing
                           }
-                          ${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
+                          ${this.keyLine()} ${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
                 }
             </div>
             ${savedLine(this.saved, (entry) => this.tell('mk-correct', entry))}

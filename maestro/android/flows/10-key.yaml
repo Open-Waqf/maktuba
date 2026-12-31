@@ -1,0 +1,50 @@
+# The key: shown, typed back to check it, and the check is still known after a restart.
+# The digits are read from the screen, so nothing about the key is written in this file.
+# Starts from what is left by 09-export.yaml.
+appId: ${APP_ID}
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "check-key"
+    timeout: 20000
+- tapOn:
+    id: "check-key"
+- assertVisible:
+    id: "key-print"
+- copyTextFrom:
+    id: "key-digits"
+- tapOn:
+    id: "key-type"
+- tapOn:
+    id: "key-typed"
+- inputText: ${maestro.copiedText}
+- hideKeyboard
+- tapOn:
+    id: "key-check"
+- assertVisible:
+    id: "key-checked"
+- tapOn:
+    id: "key-back"
+- assertNotVisible:
+    id: "check-key"
+# The phone asks for the fingerprint or the screen lock here: touch the sensor.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "open-export"
+    timeout: 60000
+- assertNotVisible:
+    id: "check-key"
+# The settings: no red mark on a phone with a screen lock.
+- tapOn:
+    id: "open-settings"
+- assertVisible:
+    id: "open-key"
+- assertNotVisible:
+    id: "no-lock"
+- back
+- assertVisible:
+    id: "add"

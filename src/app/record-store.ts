@@ -1,11 +1,19 @@
-// record-store.ts: reads and writes the record file (src/lib/record-file.ts).
+// record-store.ts: reads and writes the record file (src/lib/record-file.ts), and keeps its key.
 //
 // The app says "saved" only when Android has put the new file on the disk in place of the old one.
 // A file that is not whole, or that this phone has no key for, is never written over.
 //
-// Until the key is locked behind the fingerprint (commit "key and opening"), the key sits in a
-// private file next to the record, readable by anyone who has the unlocked phone in hand. So only a
-// test build saves, with invented data. Android's backup takes the record and never the key.
+// The key, on the phone (files/local.json, never in a backup):
+//   - locked by the phone's secure hardware, which opens it only after the fingerprint or the screen
+//     lock (native.ts, `vault`);
+//   - and, until the owner has checked the printed key, also as it is. Removing the screen lock
+//     destroys what the hardware keeps: without that spare and without a printed key, the record
+//     would be lost for good. The spare goes at the first opening after the key was checked;
+//   - on a phone with no screen lock, only as it is. The app says so.
+//
+// Only a test build saves for now, with invented data.
+import {today} from '../lib/day';
+import {secretOf} from '../lib/key';
 import type {Change} from '../lib/record';
 import {
     decode,
@@ -18,13 +26,18 @@ import {
     seal,
     toBase64,
 } from '../lib/record-file';
-import {about, disk} from './native';
+import {about, disk, type Found, type Locked, vault} from './native';
 
-/** What only this phone knows: who it is, which record is its own, and the key (for now). */
+/** What only this phone knows: who it is, which record is its own, and the key. */
 interface Local {
     readonly phone: string;
     readonly record: string;
-    readonly secret: string;
+    /** The key as it is. */
+    readonly secret?: string;
+    /** The key locked by the phone. */
+    readonly locked?: Locked;
+    /** The day the owner proved to have the printed key. */
+    readonly checked?: string;
 }
 
 /** What is wrong with the record on this phone, for the owner to know. */
@@ -34,8 +47,28 @@ export interface Health {
     readonly unread: number;
 }
 
+/**
+ * "locked": the phone must see the fingerprint or the screen lock first.
+ * "lost": the phone can no longer open the key. Only the printed key can.
+ */
+export type Gate = 'open' | 'locked' | 'lost';
+
+/** What the screens show about the key. */
+export interface KeyStatus {
+    readonly made: boolean;
+    readonly checked: string | null;
+    /** The phone has a screen lock. */
+    readonly secure: boolean;
+}
+
+/** Why a typed key was not taken: digits missing, a digit wrong, or the key of something else. */
+export type Typed = 'short' | 'wrong' | 'other';
+
 interface State {
+    gate: Gate;
+    found: Found;
     local: Local | null;
+    secret: Uint8Array<ArrayBuffer> | null;
     head: Head | null;
     blocks: readonly Uint8Array[];
     changes: readonly Change[];
@@ -44,46 +77,86 @@ interface State {
 }
 
 const FINE: Health = {problem: null, unread: 0};
+const UNREADABLE: Health = {problem: 'unreadable', unread: 0};
 const EXT = '.mkt';
 let opening: Promise<State> | null = null;
 
 function localIn(text: string | null): Local | null {
     try {
         const found = JSON.parse(text ?? 'null') as Partial<Local> | null;
-        const {phone, record, secret} = found ?? {};
-        return phone && record && secret ? {phone, record, secret} : null;
+        const {phone, record, secret, locked, checked} = found ?? {};
+        const blob = locked?.data && locked.iv ? {data: locked.data, iv: locked.iv} : undefined;
+        if (!phone || !record || !(secret || blob)) return null;
+        return {
+            phone,
+            record,
+            ...(secret && {secret}),
+            ...(blob && {locked: blob}),
+            ...(checked && {checked}),
+        };
     } catch {
         return null;
     }
 }
 
 async function read(): Promise<State> {
-    const empty = {head: null, blocks: [], changes: []};
-    if (!(await about()).testBuild) return {...empty, local: null, health: FINE, writable: false};
+    const found: Found = {local: null, files: [], data: null};
+    const state: State = {
+        gate: 'open',
+        found,
+        local: null,
+        secret: null,
+        head: null,
+        blocks: [],
+        changes: [],
+        health: FINE,
+        writable: false,
+    };
+    if (!(await about()).testBuild) return state;
     // Entries from before the file existed were kept unencrypted. They were invented: they go.
     localStorage.removeItem('maktuba.temporary');
 
-    const found = await disk.open();
-    const local = localIn(found.local);
-    const names = found.files.filter((f) => f.endsWith(EXT));
-    if (!names.length) {
+    state.found = await disk.open();
+    state.local = localIn(state.found.local);
+    if (!state.local) {
+        // A record with no key on this phone: it came back from a backup, and waits for the owner's key.
+        if (state.found.files.some((f) => f.endsWith(EXT))) state.health = UNREADABLE;
         // A key file that cannot be read is never written over either.
-        return {...empty, local, health: FINE, writable: local !== null || found.local === null};
+        else state.writable = state.found.local === null;
+        return state;
     }
-    const mine = local && names.find((n) => n === local.record + EXT);
-    // A record with no key on this phone: it came back from a backup, and waits for the owner's key.
-    if (!local || !mine)
-        return {...empty, local, health: {problem: 'unreadable', unread: 0}, writable: false};
-    const data = names.length === 1 ? found.data : (await disk.open(mine)).data;
-    const opened = data ? await decode(fromBase64(data), fromBase64(local.secret)) : 'unreadable';
-    // A file that is not whole (cut short, or its head changed) could hide a loss: none of it is
-    // shown as if it were the record, and it is never written over.
-    if (typeof opened === 'string' || !opened.whole) {
-        const problem = typeof opened === 'string' ? opened : 'unreadable';
-        return {...empty, local, health: {problem, unread: 0}, writable: false};
+    const {locked, secret} = state.local;
+    if (locked || (await vault.secure())) state.gate = 'locked';
+    else if (secret) await fill(state, fromBase64(secret));
+    return state;
+}
+
+/**
+ * Opens the record with this key. False when it is not the key of this record. A file that is not whole
+ * (cut short, or its head changed) could hide a loss: none of it is shown as if it were the record, and
+ * it is never written over.
+ */
+async function fill(state: State, secret: Uint8Array<ArrayBuffer>): Promise<boolean> {
+    const {found, local} = state;
+    const names = found.files.filter((f) => f.endsWith(EXT));
+    const mine = names.find((n) => n === local?.record + EXT);
+    let opened: Awaited<ReturnType<typeof decode>> | null = null;
+    if (names.length) {
+        const data = !mine ? null : names.length === 1 ? found.data : (await disk.open(mine)).data;
+        opened = data ? await decode(fromBase64(data), secret) : 'unreadable';
     }
-    const {head, blocks, changes, unread} = opened;
-    return {local, head, blocks, changes, health: {problem: null, unread}, writable: true};
+    state.secret = secret;
+    state.health = FINE;
+    state.writable = false;
+    if (opened === null) state.writable = true;
+    else if (typeof opened === 'string') state.health = {problem: opened, unread: 0};
+    else if (!opened.whole) state.health = UNREADABLE;
+    else {
+        const {head, blocks, changes, unread} = opened;
+        Object.assign(state, {head, blocks, changes, health: {problem: null, unread}, writable: true});
+    }
+    // A wrong key opens nothing at all. The right key opens at least a part, even of a damaged file.
+    return opened === null || typeof opened !== 'string';
 }
 
 async function opened(): Promise<State> {
@@ -96,36 +169,58 @@ export const load = async (): Promise<readonly Change[]> => (await opened()).cha
 
 export const health = async (): Promise<Health> => (await opened()).health;
 
-/** One save at a time: two at once would each write a file without the other's changes. */
+export const gate = async (): Promise<Gate> => (await opened()).gate;
+
+export async function keyStatus(): Promise<KeyStatus> {
+    const {local} = await opened();
+    return {made: local !== null, checked: local?.checked ?? null, secure: await vault.secure()};
+}
+
+/** One at a time: two saves at once would each write a file without the other's changes. */
 let turn: Promise<unknown> = Promise.resolve();
+
+function inTurn<T>(doing: () => Promise<T>): Promise<T> {
+    const mine = turn.then(doing);
+    turn = mine.catch(() => {});
+    return mine;
+}
 
 /**
  * Adds changes, all of them or none. `adding` gets everything written so far and gives what to add,
  * so nothing saved a moment before is missed. Returns the whole list. Throws when not saved.
  */
-export function save(adding: (written: readonly Change[]) => readonly Change[]): Promise<readonly Change[]> {
-    const mine = turn.then(() => write(adding));
-    turn = mine.catch(() => {});
-    return mine;
+export const save = (adding: (written: readonly Change[]) => readonly Change[]): Promise<readonly Change[]> =>
+    inTurn(() => write(adding));
+
+async function keep(state: State, local: Local): Promise<void> {
+    await disk.writeLocal(JSON.stringify(local));
+    state.local = local;
+}
+
+/** This phone's key, made now if there is none yet. */
+async function ownKey(state: State): Promise<{local: Local; secret: Uint8Array<ArrayBuffer>}> {
+    if (state.gate !== 'open' || !(state.writable || state.secret))
+        throw new Error('The record cannot be written');
+    if (!state.local || !state.secret) {
+        const secret = makeSecret();
+        // The key first: a record on the disk without its key would be lost. It is locked at the next opening.
+        await keep(state, {
+            phone: crypto.randomUUID(),
+            record: crypto.randomUUID(),
+            secret: toBase64(secret),
+        });
+        state.secret = secret;
+    }
+    return {local: state.local as Local, secret: state.secret as Uint8Array<ArrayBuffer>};
 }
 
 async function write(adding: (written: readonly Change[]) => readonly Change[]): Promise<readonly Change[]> {
     const now = await opened();
     if (!now.writable) throw new Error('The record cannot be written');
     const added = adding(now.changes);
-    let {local} = now;
-    if (!local) {
-        local = {
-            phone: crypto.randomUUID(),
-            record: crypto.randomUUID(),
-            secret: toBase64(makeSecret()),
-        };
-        // The key first: a record on the disk without its key would be lost.
-        await disk.writeLocal(JSON.stringify(local));
-        now.local = local;
-    }
+    const {local, secret} = await ownKey(now);
     const at = new Date().toISOString();
-    const key = await keyFor(fromBase64(local.secret), local.record);
+    const key = await keyFor(secret, local.record);
     const blocks = [...now.blocks, ...(await seal(key, local.record, now.blocks.length, added, at))];
     const head = {record: local.record, phone: local.phone, created: now.head?.created ?? at, written: at};
     await disk.writeRecord(local.record + EXT, toBase64(await encode(head, blocks, key)));
@@ -135,3 +230,102 @@ async function write(adding: (written: readonly Change[]) => readonly Change[]):
     now.changes = [...now.changes, ...added];
     return now.changes;
 }
+
+/** The key to show and print. Null when there is none and none can be made. */
+export const shownKey = (): Promise<Uint8Array | null> =>
+    inTurn(async () => {
+        try {
+            return (await ownKey(await opened())).secret;
+        } catch {
+            return null;
+        }
+    });
+
+/**
+ * Asks the phone for the fingerprint or the screen lock, under `title`, and opens the record. Also
+ * asked again after a while away, when the record is already open. Stays "locked" when the owner
+ * closes the prompt.
+ */
+export const unlock = (title: string): Promise<Gate> => inTurn(() => pass(title));
+
+async function pass(title: string): Promise<Gate> {
+    const now = await opened();
+    let {local} = now;
+    if (!local || now.gate === 'lost') return now.gate;
+    if (local.locked) {
+        const got = await vault.open(local.locked, title);
+        if (got === 'cancelled') return 'locked';
+        if (got !== 'lost') {
+            if (!now.secret) await fill(now, fromBase64(got.secret));
+            // The printed key was checked and the phone has just proved it can open: no spare needed.
+            if (local.secret && local.checked) {
+                const {secret: _, ...rest} = local;
+                await keep(now, rest).catch(() => {});
+            }
+            now.gate = 'open';
+            return 'open';
+        }
+        // The phone lost what it kept (the screen lock was removed). The spare, or the key still in
+        // memory, takes over. Without either, only the printed key opens the record.
+        const spare = now.secret ? toBase64(now.secret) : local.secret;
+        if (!spare) {
+            now.gate = 'lost';
+            return 'lost';
+        }
+        const {locked: _, ...rest} = local;
+        local = {...rest, secret: spare};
+        await keep(now, local).catch(() => {});
+    }
+    const {secret} = local;
+    if (!secret) return now.gate;
+    if (!now.secret) await fill(now, fromBase64(secret));
+    if (await vault.secure()) {
+        const locked = await vault.lock(secret, title);
+        if (locked === 'cancelled') return 'locked';
+        // A phone that cannot lock the key must not keep its owner out: it tries again next time.
+        // The spare stays next to the locked key for now (see the top of this file).
+        if (locked !== 'failed') await keep(now, {...local, locked}).catch(() => {});
+    }
+    now.gate = 'open';
+    return 'open';
+}
+
+const same = (a: Uint8Array, b: Uint8Array): boolean =>
+    a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** The owner typed the printed key, to be sure it is the right one. Remembers the day when it is. */
+export const checkKey = (typed: string): Promise<Typed | 'right'> =>
+    inTurn(async () => {
+        const got = secretOf(typed);
+        if (typeof got === 'string') return got;
+        const now = await opened();
+        if (!now.local || !now.secret || !same(got, now.secret)) return 'other';
+        await keep(now, {...now.local, checked: today()});
+        return 'right';
+    });
+
+/**
+ * The phone lost the key: the owner types the printed one. It is taken only when it opens the record.
+ * Nothing on the disk changes before that.
+ */
+export const unlockWith = (typed: string, title: string): Promise<Typed | 'open'> =>
+    inTurn(async () => {
+        const got = secretOf(typed);
+        if (typeof got === 'string') return got;
+        const now = await opened();
+        if (now.gate !== 'lost' || !now.local) return 'other';
+        const trial = {...now};
+        if (!(await fill(trial, got))) return 'other';
+        Object.assign(now, trial);
+        // Typing it right is a check of the printed key.
+        const {phone, record} = now.local;
+        const local: Local = {phone, record, secret: toBase64(got), checked: today()};
+        await keep(now, local).catch(() => {});
+        now.gate = 'open';
+        if (await vault.secure()) {
+            const locked = await vault.lock(toBase64(got), title);
+            if (locked !== 'cancelled' && locked !== 'failed')
+                await keep(now, {...local, locked}).catch(() => {});
+        }
+        return 'open';
+    });

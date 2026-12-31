@@ -1,7 +1,7 @@
 import type {Page} from '@playwright/test';
 import {decode, fromBase64} from '../../src/lib/record-file';
 import {fakeAndroid} from './support/native-fake';
-import {expect, expectAccessible, openApp, read, setTheme, stored, test, write} from './support/test';
+import {expect, expectAccessible, keyIn, openApp, read, setTheme, stored, test, write} from './support/test';
 
 const movements = async (page: Page) => (await stored(page)).filter((c) => c.type === 'movement').length;
 
@@ -33,7 +33,7 @@ async function onDisk(page: Page) {
     }));
     return {
         data: record.data as string,
-        found: await decode(fromBase64(record.data), fromBase64(local.secret)),
+        found: await decode(fromBase64(record.data), fromBase64(keyIn(JSON.stringify(local)))),
     };
 }
 

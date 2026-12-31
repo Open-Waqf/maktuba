@@ -2,7 +2,8 @@
 # Starts from the person left by 07-statement.yaml.
 appId: ${APP_ID}
 ---
-- launchApp
+- launchApp:
+    stopApp: false
 - extendedWaitUntil:
     visible:
       id: "open-totals"

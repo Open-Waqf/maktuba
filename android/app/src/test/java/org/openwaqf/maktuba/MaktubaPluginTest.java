@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.print.PrintJobInfo;
+import androidx.biometric.BiometricManager.Authenticators;
+import androidx.biometric.BiometricPrompt;
 import java.util.Locale;
 import org.junit.Test;
 
@@ -39,5 +41,25 @@ public class MaktubaPluginTest {
         assertFalse(MaktubaPlugin.isOver(PrintJobInfo.STATE_QUEUED));
         assertFalse(MaktubaPlugin.isOver(PrintJobInfo.STATE_STARTED));
         assertFalse(MaktubaPlugin.isOver(PrintJobInfo.STATE_BLOCKED));
+    }
+
+    @Test
+    public void android11AsksAtEachUseOlderOnesGiveAFewSeconds() {
+        assertFalse(KeyVault.perUse(26));
+        assertFalse(KeyVault.perUse(29));
+        assertTrue(KeyVault.perUse(30));
+        assertEquals(Authenticators.BIOMETRIC_WEAK | Authenticators.DEVICE_CREDENTIAL, KeyVault.accepted(29));
+        assertEquals(Authenticators.BIOMETRIC_STRONG | Authenticators.DEVICE_CREDENTIAL, KeyVault.accepted(30));
+    }
+
+    @Test
+    public void onlyAPhoneWithoutScreenLockHasLostTheKey() {
+        assertEquals(KeyVault.LOST, KeyVault.ended(BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL));
+        for (int code : new int[] {
+            BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_CANCELED, BiometricPrompt.ERROR_LOCKOUT,
+            BiometricPrompt.ERROR_LOCKOUT_PERMANENT, BiometricPrompt.ERROR_TIMEOUT, BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+        }) {
+            assertEquals(KeyVault.CANCELLED, KeyVault.ended(code));
+        }
     }
 }

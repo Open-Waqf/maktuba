@@ -65,3 +65,48 @@ machines are noisy. When a change touches startup, compare the number before and
 - Speed, three runs each. 20 entries: 0.45 s from the page to the first screen, 30 ms for a save. 5,000 entries
   (1.3 MB): 1.2 s and 210 ms.
 - Not tested: a full disk on a real phone (only with the fake bridge), and a power cut during a write.
+
+## The key and the opening
+
+- `tests/unit/key.test.ts`: the 40 digits. Every single wrong digit and every swap of two neighbours is refused.
+- `tests/unit/qr.test.ts`: the QR code paints exactly the squares the library worked out, inside its white border.
+- `tests/e2e/key.spec.ts`: with the fake Android bridge. The first save makes the key and the next opening locks it. A
+  closed prompt leaves the record closed. After a minute away the phone asks again and what was being typed is still
+  there; time in the print screen does not count. A phone with no screen lock opens without a prompt and says the risk
+  in red. The key is shown, printed and checked by typing, Arabic digits included. The spare goes after the check.
+  The phone's key lost before the check: the record still opens. Lost after it: only the printed key opens it, and a
+  wrong one changes nothing. The app killed while the key is being locked: the record still opens.
+- `android/app/src/test/.../MaktubaPluginTest.java`: which Android versions ask at each use, and that only a phone
+  with no screen lock counts as "the key is lost".
+- The fake bridge cannot show that the phone's hardware really refuses without the fingerprint. That is seen on a
+  phone and on an Android 10 emulator, below.
+
+## Seen on an Android 10 emulator (31 December 2026): the key
+
+The emulator's WebView is too old for the app's screens (Chrome 74), so the key code was called directly, through a
+throwaway build made only for this.
+
+- With a PIN and no fingerprint: locking a key shows the phone's "confirm your PIN" screen. Opening it shows it again
+  and gives the same key back.
+- The prompt closed with Back: "cancelled", and the next try works.
+- A damaged locked key, the PIN removed, and the PIN removed then set again: "lost" each time, as intended.
+- Found and fixed: after the PIN was removed and set again, Android could not delete the dead key, and no new key
+  could be locked. The new key now takes its place.
+- The window is marked secure (no picture in the recent apps, no screenshot).
+- Not tested: a fingerprint on Android 8 to 10, and face unlock. A weak face unlock passes the prompt but does not
+  open the key on these versions: the app then stays on its closed screen.
+
+## Phone flows and the fingerprint
+
+From the second flow on, the phone asks for the fingerprint or the screen lock at each restart of the app: five times
+in a full run. Touch the sensor when it asks. The flows wait one minute for it.
+
+## Seen on the phone (31 December 2026, Moto G75 5G, Android 16): the key
+
+- The ten flows passed. The phone asked for the fingerprint at each of the five restarts, and the record opened after it.
+- A record written before the key was locked (step "encrypted record file") opened after the first prompt, and its
+  key was locked then.
+- The key was read from the screen, typed back and accepted. After the next opening by the phone, the phone's own file
+  held the locked key and the day of the check, and no longer the key as it is.
+- Not tested on the phone: printing the sheet, one minute away, a closed prompt, a removed screen lock.
+

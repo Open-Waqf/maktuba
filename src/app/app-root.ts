@@ -1,5 +1,6 @@
-import {css, html} from 'lit';
+import {css, html, nothing} from 'lit';
 import {customElement, query, state} from 'lit/decorators.js';
+import {t} from '../lib/i18n';
 import {decimalsOf} from '../lib/money/currencies';
 import {type Change, type Person, settleDoubts, view} from '../lib/record';
 import type {EntryPage} from './entry-page';
@@ -10,18 +11,37 @@ import type {ForgivePage} from './forgive-page';
 import './forgive-page';
 import type {HomePage} from './home-page';
 import './home-page';
+import type {KeyCheck, KeyPage, KeySheet, Sheet} from './key-page';
+import './key-page';
+import './lock-page';
 import type {Movement} from '../lib/money/entry';
 import type {Balance} from '../lib/money/ledger';
-import {about, onBackButton, printPage} from './native';
+import {about, onAway, onBackButton, printPage} from './native';
 import type {PersonForm} from './person-form';
 import './person-form';
 import type {PersonPage} from './person-page';
 import './person-page';
 import type {StatementPage} from './statement-page';
 import './statement-page';
+import type {SettingsPage} from './settings-page';
+import './settings-page';
 import type {TotalsPage} from './totals-page';
 import './totals-page';
-import {type Health, health, load, save} from './record-store';
+import {
+    checkKey,
+    type Gate,
+    gate,
+    type Health,
+    health,
+    type KeyStatus,
+    keyStatus,
+    load,
+    save,
+    shownKey,
+    type Typed,
+    unlock,
+    unlockWith,
+} from './record-store';
 import {type Add, LocalizedElement, type Saved} from './ui';
 
 /** Long enough to read the line and reach "Correct". */
@@ -29,6 +49,12 @@ const SAVED_MS = 8000;
 
 /** More than the print screen needs to open. */
 const OPENING_MS = 3000;
+
+/** Away for this long, the record is covered until the phone sees the fingerprint or the screen lock again. */
+const AWAY_MS = 60_000;
+
+/** A screen about the key, over home. */
+type Panel = 'settings' | 'key' | 'sheet' | 'check';
 
 /** The entry being written: with this person or none yet, correcting one, or closing a balance. */
 interface Writing {
@@ -49,13 +75,30 @@ export class AppRoot extends LocalizedElement {
             padding-top: var(--inset-top);
             padding-bottom: var(--inset-bottom);
         }
-        main {
+        main,
+        mk-lock {
             height: 100%;
+        }
+        [hidden] {
+            display: none;
         }
     `;
 
     @state() private record = view([]);
     @state() private ready = false;
+    /** Whether the record may be seen. When not, the lock screen is in front of everything. */
+    @state() private gate: Gate = 'open';
+    /** The phone's prompt is open, or on its way. */
+    private asking = false;
+    @state() private keyStatus: KeyStatus = {made: false, checked: null, secure: true};
+    /** The screens about the key that are open, the last one in front. */
+    @state() private panel: readonly Panel[] = [];
+    /** The key, while its screens are open. */
+    @state() private secret: Uint8Array | null = null;
+    /** Why the key typed last was not taken. */
+    @state() private typed: Typed | 'failed' | null = null;
+    @state() private justChecked = false;
+    @state() private sheetFailed = false;
     /** What is wrong with the record file, if anything. */
     @state() private health: Health = {problem: null, unread: 0};
     /** The id of the person whose page is open. */
@@ -89,6 +132,8 @@ export class AppRoot extends LocalizedElement {
     @query('mk-export') private exporter!: ExportPage | null;
     @query('mk-totals') private totals!: TotalsPage | null;
     @query('mk-statement') private statement!: StatementPage | null;
+    @query('mk-settings, mk-key, mk-key-sheet, mk-key-check')
+    private keyScreen!: SettingsPage | KeyPage | KeySheet | KeyCheck | null;
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -98,17 +143,113 @@ export class AppRoot extends LocalizedElement {
     private async start() {
         const {currency} = await about();
         if (currency && decimalsOf(currency) !== null) this.phoneCurrency = currency;
-        this.record = view(await load());
-        this.health = await health();
-        this.ready = true;
+        const at = await gate();
+        if (at === 'open') await this.show();
+        else this.gate = at;
+        if (at === 'locked') void this.pass();
         await this.updateComplete;
         // The startup test reads this mark (tests/e2e/startup.spec.ts).
         performance.mark('mk-ready');
     }
 
+    /** The record is open: draw it. */
+    private async show() {
+        this.record = view(await load());
+        this.health = await health();
+        this.keyStatus = await keyStatus();
+        this.ready = true;
+        this.gate = 'open';
+    }
+
+    /** Asks the phone for the fingerprint or the screen lock. The lock screen stays when it is refused. */
+    private async pass() {
+        if (this.asking) return;
+        this.asking = true;
+        try {
+            const at = await unlock(t('lock.prompt'));
+            if (at === 'open') await this.show();
+            else this.gate = at;
+        } finally {
+            this.asking = false;
+        }
+    }
+
+    /** The phone lost its key, and the owner typed the printed one. */
+    private async passWith({detail}: CustomEvent<string>) {
+        if (this.asking) return;
+        this.asking = true;
+        try {
+            const got = await unlockWith(detail, t('lock.prompt'));
+            this.typed = got === 'open' ? null : got;
+            if (got === 'open') await this.show();
+        } finally {
+            this.asking = false;
+        }
+    }
+
+    private async openKey() {
+        const secret = await shownKey();
+        if (!secret) return;
+        if (!this.panel.length) this.remember();
+        this.secret = secret;
+        this.keyStatus = await keyStatus();
+        this.justChecked = false;
+        this.saved = null;
+        this.panel = [...this.panel, 'key'];
+    }
+
+    private closePanel() {
+        this.panel = this.panel.slice(0, -1);
+        this.typed = null;
+        this.sheetFailed = false;
+        if (!this.panel.length) {
+            this.secret = null;
+            void this.scrollBack();
+        }
+    }
+
+    private async check({detail}: CustomEvent<string>) {
+        const got = await checkKey(detail).catch(() => 'failed' as const);
+        if (got !== 'right') {
+            this.typed = got;
+            return;
+        }
+        this.keyStatus = await keyStatus();
+        this.justChecked = true;
+        this.closePanel();
+    }
+
+    private async printSheet({detail: {html, name}}: CustomEvent<Sheet>) {
+        this.printing = true;
+        this.sheetFailed = false;
+        const opened = window.setTimeout(() => {
+            this.printing = false;
+        }, OPENING_MS);
+        this.sheetFailed = (await printPage(html, name)) === 'failed';
+        clearTimeout(opened);
+        this.printing = false;
+    }
+
     firstUpdated(): void {
+        onAway(
+            AWAY_MS,
+            () => {
+                if (this.gate === 'open' && this.keyStatus.made && this.keyStatus.secure)
+                    this.gate = 'locked';
+            },
+            () => {
+                if (this.gate === 'locked') void this.pass();
+                // A screen lock set or removed while away shows at once.
+                else if (this.ready) void keyStatus().then((status) => (this.keyStatus = status));
+            },
+        );
         // Android Back: one step back, and out of the app from the home screen.
         onBackButton(() => {
+            if (this.gate !== 'open') return false;
+            if (this.keyScreen) {
+                this.keyScreen.back();
+                return true;
+            }
             if (this.entry) {
                 this.entry.back();
                 return true;
@@ -144,6 +285,8 @@ export class AppRoot extends LocalizedElement {
     /** Writes everything or nothing. */
     private async writeDown(added: readonly Change[]): Promise<void> {
         this.record = view(await save((written) => settleDoubts(written, added)));
+        // The first save makes the key.
+        if (!this.keyStatus.made) this.keyStatus = await keyStatus();
     }
 
     /** The same for a screen that shows `failed`. False when it could not. One at a time. */
@@ -253,8 +396,42 @@ export class AppRoot extends LocalizedElement {
     }
 
     private screen() {
-        const {writing, record, saved} = this;
+        const {writing, record, saved, secret} = this;
         const person = this.opened && record.people.get(this.opened);
+        const panel = this.panel.at(-1);
+        if (panel === 'check')
+            return html`<mk-key-check
+                .result=${this.typed}
+                @mk-typed=${this.check}
+                @mk-close=${this.closePanel}
+            ></mk-key-check>`;
+        if (panel === 'sheet' && secret)
+            return html`<mk-key-sheet
+                .secret=${secret}
+                .failed=${this.sheetFailed}
+                .opening=${this.printing}
+                @mk-print=${this.printSheet}
+                @mk-close=${this.closePanel}
+            ></mk-key-sheet>`;
+        if (panel === 'key' && secret)
+            return html`<mk-key
+                .secret=${secret}
+                .status=${this.keyStatus}
+                .just=${this.justChecked}
+                @mk-sheet=${() => {
+                    this.panel = [...this.panel, 'sheet'];
+                }}
+                @mk-check=${() => {
+                    this.panel = [...this.panel, 'check'];
+                }}
+                @mk-close=${this.closePanel}
+            ></mk-key>`;
+        if (panel === 'settings')
+            return html`<mk-settings
+                .status=${this.keyStatus}
+                @mk-key=${this.openKey}
+                @mk-close=${this.closePanel}
+            ></mk-settings>`;
         if (writing)
             return html`<mk-entry
                 .record=${record}
@@ -348,12 +525,19 @@ export class AppRoot extends LocalizedElement {
         return html`<mk-home
             .record=${record}
             .health=${this.health}
+            .keyStatus=${this.keyStatus}
             .saved=${saved}
             .unfolded=${this.unfolded}
             @mk-fold=${() => {
                 this.unfolded = !this.unfolded;
             }}
             @mk-export=${this.openExport}
+            @mk-key=${this.openKey}
+            @mk-settings=${() => {
+                this.remember();
+                this.saved = null;
+                this.panel = ['settings'];
+            }}
             @mk-totals=${() => {
                 this.remember();
                 this.saved = null;
@@ -368,10 +552,21 @@ export class AppRoot extends LocalizedElement {
     }
 
     render() {
-        if (!this.ready) return html`<main></main>`;
-        return html`<main
+        const covered = this.gate !== 'open';
+        // The lock screen is in front. What was open stays as it was behind it, so nothing typed is lost.
+        const lock = covered
+            ? html`<mk-lock
+                  .lost=${this.gate === 'lost'}
+                  .result=${this.typed === 'failed' ? null : this.typed}
+                  @mk-unlock=${this.pass}
+                  @mk-typed=${this.passWith}
+              ></mk-lock>`
+            : nothing;
+        if (!this.ready) return html`${lock}<main ?hidden=${covered}></main>`;
+        return html`${lock}<main
             id="app"
             data-testid="app"
+            ?hidden=${covered}
             @mk-add=${(e: CustomEvent<Add>) => this.write(e.detail)}
             @mk-correct=${({detail: old}: CustomEvent<Movement>) =>
                 this.write({old, person: this.record.people.get(old.person) ?? null})}

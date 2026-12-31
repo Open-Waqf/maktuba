@@ -31,7 +31,8 @@
     "@capacitor/android": "9.2.1",
     "@capacitor/app": "9.0.3",
     "@capacitor/core": "9.2.1",
-    "lit": "3.3.3"
+    "lit": "3.3.3",
+    "qrcode": "1.5.4"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
