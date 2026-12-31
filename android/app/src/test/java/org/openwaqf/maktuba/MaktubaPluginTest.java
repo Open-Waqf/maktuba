@@ -8,6 +8,7 @@ import android.print.PrintJobInfo;
 import androidx.biometric.BiometricManager.Authenticators;
 import androidx.biometric.BiometricPrompt;
 import java.util.Locale;
+import java.io.File;
 import org.junit.Test;
 
 public class MaktubaPluginTest {
@@ -61,5 +62,63 @@ public class MaktubaPluginTest {
         }) {
             assertEquals(KeyVault.CANCELLED, KeyVault.ended(code));
         }
+    }
+
+    /** The code of a printed key as the app draws it (made by tests/unit/qr.test.ts), 8 pixels a square. */
+    private static int[] sheetCode(int[] size) throws Exception {
+        String[] words = new String(
+            java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../../tests/fixtures/key-qr.pbm")),
+            java.nio.charset.StandardCharsets.US_ASCII
+        )
+            .trim()
+            .split("\\s+");
+        int squares = Integer.parseInt(words[1]);
+        int side = squares * 8;
+        int[] pixels = new int[side * side];
+        for (int y = 0; y < side; y++) for (int x = 0; x < side; x++) {
+            pixels[y * side + x] = words[3 + (y / 8) * squares + x / 8].equals("1") ? 0xFF000000 : 0xFFFFFFFF;
+        }
+        size[0] = side;
+        size[1] = side;
+        return pixels;
+    }
+
+    @Test
+    public void theCodeTheAppPrintsIsReadBack() throws Exception {
+        int[] size = new int[2];
+        int[] pixels = sheetCode(size);
+        assertEquals("maktuba-key-1:0000052331006062428060509553957313612958", QrPhoto.read(pixels, size[0], size[1]));
+    }
+
+    @Test
+    public void theCodeIsReadSmallInTheCornerOfABigPhotoAndTurned() throws Exception {
+        int[] size = new int[2];
+        int[] code = sheetCode(size);
+        // A white page of 1500 x 2000 with the code at a quarter of its size, turned a quarter turn.
+        int width = 1500;
+        int height = 2000;
+        int[] photo = new int[width * height];
+        java.util.Arrays.fill(photo, 0xFFEEEEEE);
+        int small = size[0] / 2;
+        for (int y = 0; y < small; y++) for (int x = 0; x < small; x++) {
+            photo[(900 + x) * width + (1000 - y)] = code[(y * 2) * size[0] + x * 2];
+        }
+        assertEquals("maktuba-key-1:0000052331006062428060509553957313612958", QrPhoto.read(photo, width, height));
+    }
+
+    @Test
+    public void aPhotoWithNoCodeGivesNothing() {
+        int[] photo = new int[400 * 300];
+        java.util.Arrays.fill(photo, 0xFFCCCCCC);
+        assertEquals(null, QrPhoto.read(photo, 400, 300));
+    }
+
+    @Test
+    public void aBigPhotoIsLoadedSmaller() {
+        assertEquals(1, QrPhoto.sample(1600, 1200));
+        assertEquals(2, QrPhoto.sample(4000, 3000));
+        // A photo a little over 4000 wide was read at a quarter, about 1000 wide: too small for a code on a screen.
+        assertEquals(2, QrPhoto.sample(4112, 3088));
+        assertEquals(4, QrPhoto.sample(8000, 6000));
     }
 }

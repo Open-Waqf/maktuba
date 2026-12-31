@@ -16,7 +16,7 @@ import './key-page';
 import './lock-page';
 import type {Movement} from '../lib/money/entry';
 import type {Balance} from '../lib/money/ledger';
-import {about, onAway, onBackButton, printPage} from './native';
+import {about, onAway, onBackButton, photoOfKey, printPage} from './native';
 import type {PersonForm} from './person-form';
 import './person-form';
 import type {PersonPage} from './person-page';
@@ -99,6 +99,9 @@ export class AppRoot extends LocalizedElement {
     @state() private typed: Typed | 'failed' | null = null;
     @state() private justChecked = false;
     @state() private sheetFailed = false;
+    /** Why the photo of the printed key taken last did not check it. */
+    @state() private photo: 'none' | 'other' | 'failed' | 'not_saved' | null = null;
+    private shooting = false;
     /** What is wrong with the record file, if anything. */
     @state() private health: Health = {problem: null, unread: 0};
     /** The id of the person whose page is open. */
@@ -202,6 +205,7 @@ export class AppRoot extends LocalizedElement {
         this.panel = this.panel.slice(0, -1);
         this.typed = null;
         this.sheetFailed = false;
+        this.photo = null;
         if (!this.panel.length) {
             this.secret = null;
             void this.scrollBack();
@@ -215,8 +219,31 @@ export class AppRoot extends LocalizedElement {
             return;
         }
         this.keyStatus = await keyStatus();
-        this.justChecked = true;
         this.closePanel();
+        this.justChecked = true;
+    }
+
+    /** The owner photographs the printed key: the same check as typing it, without the typing. */
+    private async photograph() {
+        if (this.shooting) return;
+        this.shooting = true;
+        this.photo = null;
+        this.justChecked = false;
+        try {
+            const taken = await photoOfKey();
+            if (taken === 'stopped') return;
+            if (typeof taken === 'string') {
+                this.photo = taken;
+                return;
+            }
+            const got = await checkKey(taken.text).catch(() => 'failed' as const);
+            if (got === 'right') {
+                this.keyStatus = await keyStatus();
+                this.justChecked = true;
+            } else this.photo = got === 'other' ? 'other' : got === 'failed' ? 'not_saved' : 'none';
+        } finally {
+            this.shooting = false;
+        }
     }
 
     private async printSheet({detail: {html, name}}: CustomEvent<Sheet>) {
@@ -418,6 +445,8 @@ export class AppRoot extends LocalizedElement {
                 .secret=${secret}
                 .status=${this.keyStatus}
                 .just=${this.justChecked}
+                .photo=${this.photo}
+                @mk-photo=${this.photograph}
                 @mk-sheet=${() => {
                     this.panel = [...this.panel, 'sheet'];
                 }}

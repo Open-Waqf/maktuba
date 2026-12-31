@@ -29,6 +29,7 @@ const METHODS: Record<string, string[]> = {
         'keyState',
         'keyLock',
         'keyOpen',
+        'keyPhoto',
     ],
 };
 
@@ -105,6 +106,14 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                             });
                         if (method === 'keyLock') return {data: backwards(options.secret), iv: 'fake'};
                         return {secret: backwards(options.data)};
+                    }
+                    // The camera of the fake phone: "fake.photo" is the text of the code in the photo, or
+                    // "none" (no code), "cancel" (no photo taken), "fails" (no camera app).
+                    if (method === 'keyPhoto') {
+                        const photo = localStorage.getItem('fake.photo') ?? 'fails';
+                        const code = {none: 'none', cancel: 'cancelled', fails: 'failed'}[photo];
+                        if (code) throw Object.assign(new Error('No photo'), {code});
+                        return {text: photo};
                     }
                     if (method === 'about') return {testBuild: true, currency: 'MAD', ...phone};
                     if (method === 'print') {

@@ -67,6 +67,9 @@ backup takes.
 - **Printed.** 40 digits: the 128 bits as a number of 39 digits, then one check digit (Damm), which catches any single
   wrong digit and any two neighbours swapped. The QR code holds `maktuba-key-1:` and the same 40 digits
   (`src/lib/key.ts`).
+- **Checked.** The owner types the 40 digits, or photographs the QR code of the sheet with the phone's camera app
+  (`QrPhoto.java`, ZXing). The key in the photo is compared with the key on the phone. The photo never enters the web
+  page.
 - **Opening.** The phone asks at each start, and after one minute away. Time in the print or share screen that the app
   opened does not count. The lock screen then covers what was open: nothing typed is lost, and the record stays in
   the app's memory until Android closes the app.
@@ -75,4 +78,3 @@ backup takes.
 
 - A record that comes back from a backup has no key on the phone: it shows as "could not be read" until the owner's
   key can be typed there.
-- The printed key cannot be checked with the camera yet, only by typing.

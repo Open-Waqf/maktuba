@@ -6,12 +6,15 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PersistableBundle;
 import android.print.PrintAttributes;
+import android.provider.MediaStore;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.print.PrintJob;
 import android.print.PrintJobInfo;
@@ -19,7 +22,9 @@ import android.print.PrintManager;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.util.Base64;
+import androidx.activity.result.ActivityResult;
 import androidx.biometric.BiometricPrompt;
+import androidx.core.content.FileProvider;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.FragmentActivity;
 import com.getcapacitor.JSArray;
@@ -27,6 +32,7 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.IOException;
@@ -343,6 +349,90 @@ public class MaktubaPlugin extends Plugin {
         } catch (GeneralSecurityException | IOException | RuntimeException e) {
             call.reject("The key could not be opened", isLost(e) ? KeyVault.LOST : KeyVault.FAILED);
         }
+    }
+
+    /** The one file the camera app may write. In the cache, so it is in no backup and no gallery. */
+    private File photo() {
+        return new File(new File(getContext().getCacheDir(), "photo"), "key.jpg");
+    }
+
+    /**
+     * Opens the phone's camera app for one photo of the printed key, reads the QR code in it and deletes
+     * the photo. The app has no camera permission: the camera app takes the picture. Rejects with
+     * "failed" when no camera app answers, "cancelled" when no photo was taken, "none" when the photo
+     * shows no code.
+     */
+    @PluginMethod
+    public void keyPhoto(PluginCall call) {
+        try {
+            File file = photo();
+            file.getParentFile().mkdirs();
+            // A photo left by a run that Android stopped half way.
+            file.delete();
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".photo", file);
+            Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            intent.putExtra(MediaStore.EXTRA_OUTPUT, uri);
+            intent.setClipData(ClipData.newRawUri("", uri));
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(call, intent, "photoTaken");
+        } catch (ActivityNotFoundException | IllegalArgumentException | SecurityException e) {
+            call.reject("No camera app answered", KeyVault.FAILED);
+        }
+    }
+
+    @ActivityCallback
+    private void photoTaken(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        File file = photo();
+        // Reading a photo takes a moment: not on the thread that draws.
+        new Thread(() -> {
+            try {
+                String text = file.length() > 0 ? readPhoto(file) : null;
+                if (text != null) call.resolve(new JSObject().put("text", text));
+                else call.reject("No code in the photo", file.length() > 0 ? "none" : KeyVault.CANCELLED);
+            } catch (RuntimeException | OutOfMemoryError e) {
+                call.reject("The photo could not be read", "none");
+            } finally {
+                file.delete();
+            }
+        })
+            .start();
+    }
+
+    /** The text of the QR code in the photo, read at a size that fits in memory, then smaller. */
+    private static String readPhoto(File file) {
+        BitmapFactory.Options size = new BitmapFactory.Options();
+        size.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getPath(), size);
+        if (size.outWidth <= 0 || size.outHeight <= 0) return null;
+        int sample = QrPhoto.sample(size.outWidth, size.outHeight);
+        // A code that fills the picture reads better smaller: its squares are less blurred.
+        for (int by : new int[] { sample, sample * 2, sample * 4 }) {
+            try {
+                String text = readAt(file, by);
+                if (text != null) return text;
+            } catch (OutOfMemoryError e) {
+                // This phone has no room for the photo at this size: the next one is four times lighter.
+            }
+        }
+        return null;
+    }
+
+    private static String readAt(File file, int by) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = by;
+        Bitmap picture = BitmapFactory.decodeFile(file.getPath(), options);
+        if (picture == null) return null;
+        int width = picture.getWidth();
+        int height = picture.getHeight();
+        int[] pixels;
+        try {
+            pixels = new int[width * height];
+            picture.getPixels(pixels, 0, width, 0, 0, width, height);
+        } finally {
+            picture.recycle();
+        }
+        return QrPhoto.read(pixels, width, height);
     }
 
     @PluginMethod

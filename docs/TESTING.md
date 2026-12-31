@@ -78,6 +78,10 @@ machines are noisy. When a change touches startup, compare the number before and
   wrong one changes nothing. The app killed while the key is being locked: the record still opens.
 - `android/app/src/test/.../MaktubaPluginTest.java`: which Android versions ask at each use, and that only a phone
   with no screen lock counts as "the key is lost".
+- The photo of the key: `tests/unit/qr.test.ts` keeps `tests/fixtures/key-qr.pbm` equal to the code the app draws,
+  and `MaktubaPluginTest.java` reads that code with the app's own reader, also small and turned in a big picture. So
+  a sheet printed by the app is readable by the app. `tests/e2e/key.spec.ts`: no camera app, no photo taken, no code,
+  a code that is no key, another key, the right key; time in the camera app does not lock.
 - The fake bridge cannot show that the phone's hardware really refuses without the fingerprint. That is seen on a
   phone and on an Android 10 emulator, below.
 
@@ -110,3 +114,15 @@ in a full run. Touch the sensor when it asks. The flows wait one minute for it.
   held the locked key and the day of the check, and no longer the key as it is.
 - Not tested on the phone: printing the sheet, one minute away, a closed prompt, a removed screen lock.
 
+
+## Seen on the phone (31 December 2026, Moto G75 5G, Android 16): the photo of the key
+
+- The phone's camera app opened and never asked for a camera permission. The photo was taken and confirmed there, and
+  the app answered with the right sentence.
+- After it, the app's photo folder was empty, and the phone's picture folders held the same number of files as
+  before: the camera app kept no copy.
+- The camera app only takes the photo: the code is read after the photo is confirmed. The line under the button says
+  so, because the first try waited for the camera to find the code by itself.
+- Not tested on the phone: the release build of the reader, a photo of a sheet on paper, and the larger reading size
+  (a photo a little over 4000 wide is now read about 2000 wide and no longer about 1000; only the Android unit test
+  shows it).

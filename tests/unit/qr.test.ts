@@ -1,3 +1,4 @@
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {create} from 'qrcode/lib/core/qrcode.js';
 import {describe, expect, it} from 'vitest';
 import {digitsOf, QR_PREFIX} from '../../src/lib/key';
@@ -30,5 +31,17 @@ describe('the QR code of the printed key', () => {
     it('has no stroke left unread by the test', async () => {
         const {path} = await qrOf(QR_PREFIX + digitsOf(KEY));
         expect(path.replace(/M\d+ \d+h\d+v1h-\d+z/g, '')).toBe('');
+    });
+
+    // The Android tests read these squares with the same reader as the app (MaktubaPluginTest.java).
+    // So they must be what the app draws today. `MK_MAKE_SAMPLE=1` makes the file again.
+    it('is the code the Android reader is tested with', async () => {
+        const file = new URL('../fixtures/key-qr.pbm', import.meta.url);
+        const grid = painted(await qrOf(QR_PREFIX + digitsOf(KEY)));
+        // A plain "portable bitmap": 1 is a dark square.
+        const rows = grid.map((row) => row.map((dark) => (dark ? 1 : 0)).join(' '));
+        const picture = `P1\n${grid.length} ${grid.length}\n${rows.join('\n')}\n`;
+        if (process.env.MK_MAKE_SAMPLE || !existsSync(file)) writeFileSync(file, picture);
+        expect(readFileSync(file, 'utf8')).toBe(picture);
     });
 });

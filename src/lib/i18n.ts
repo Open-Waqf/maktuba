@@ -200,6 +200,12 @@ const EN_MESSAGES = {
     'key.loss': 'If you lose both the phone and this key, nobody can bring your record back. Not even us.',
     'key.print': 'Print the key',
     'key.type': 'Type the key to check',
+    'key.photo': 'Photograph the printed key to check',
+    'key.photo_note':
+        'Take the photo and confirm it. Maktuba then reads it on this phone and deletes it at once.',
+    'key.photo_none':
+        'No key was found in the photo. The photo can be taken again with the whole code in the picture, or the key can be typed.',
+    'key.photo_failed': 'The camera could not open. The key can be typed instead.',
     'key.check_title': 'Check your key',
     'key.check_hint': 'Type the key from your printed sheet.',
     'key.check': 'Check',
@@ -433,6 +439,11 @@ const AR_MESSAGES: Messages = {
     'key.loss': 'إن فقدت الهاتف وهذا المفتاح معًا، فلن يستطيع أحد استرجاع سجلّك، ولا حتى نحن.',
     'key.print': 'طباعة المفتاح',
     'key.type': 'كتابة المفتاح للتحقق',
+    'key.photo': 'تصوير رمز المفتاح للتحقق',
+    'key.photo_note': 'التقط الصورة ثم أكّدها. بعدها يقرؤها «مكتوبة» على هذا الهاتف ويحذفها فورًا.',
+    'key.photo_none':
+        'لم يُعثر على مفتاح في الصورة. يمكن إعادة التصوير بحيث يظهر الرمز كاملًا، أو كتابة المفتاح.',
+    'key.photo_failed': 'تعذّر فتح الكاميرا. يمكن كتابة المفتاح بدلًا من ذلك.',
     'key.check_title': 'التحقق من المفتاح',
     'key.check_hint': 'اكتب المفتاح من ورقتك المطبوعة.',
     'key.check': 'التحقق',

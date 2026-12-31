@@ -13,6 +13,9 @@ Maktuba is being built. This page describes what the current version does, and g
   anyone who holds the phone can open the record.
 - **The printed sheet** holds the key as digits and as a QR code. It is made only when you tap, by your phone's own
   print screen. Whoever has the sheet and a copy of the record can read it.
+- **The photo of the printed key.** To check your sheet, the app opens your phone's own camera app for one photo. The
+  app has no camera permission. The photo is written into a private temporary file of the app, read on the phone, and
+  deleted at once. It is not sent anywhere.
 - **The list of recent apps** shows no picture of the record. On Android 12 and older this also blocks screenshots
   inside the app.
 - **Not finished.** The copy outside the phone and the way back from it are not built yet. Only the test app (Maktuba

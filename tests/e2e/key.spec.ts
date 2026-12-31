@@ -437,3 +437,78 @@ for (const theme of ['light', 'dark'] as const) {
         await expectAccessible(page);
     });
 }
+
+test('a photo of the printed key checks it, and any other photo changes nothing', async ({page}) => {
+    await fakeAndroid(page);
+    await openApp(page);
+    await write(page, 'Karim', {amount: '5'});
+    const key = await digits(page);
+    await page.getByTestId('check-key').click();
+
+    // No camera app, a photo not taken, a photo with no code, a code that is no key, another key.
+    await page.getByTestId('key-photo').click();
+    await expect(page.getByTestId('photo-problem')).toContainText('camera');
+    await expectAccessible(page);
+    await set(page, 'fake.photo', 'cancel');
+    await page.getByTestId('key-photo').click();
+    await expect(page.getByTestId('photo-problem')).toHaveCount(0);
+    for (const photo of ['none', 'https://example.org/', `maktuba-key-1:${key.slice(0, 39)}`]) {
+        await set(page, 'fake.photo', photo);
+        await page.getByTestId('key-photo').click();
+        await expect(page.getByTestId('photo-problem')).toContainText('No key was found');
+        await set(page, 'fake.photo', 'cancel');
+        await page.getByTestId('key-photo').click();
+        await expect(page.getByTestId('photo-problem')).toHaveCount(0);
+    }
+    await set(page, 'fake.photo', `maktuba-key-1:${digitsOf(makeSecret())}`);
+    await page.getByTestId('key-photo').click();
+    await expect(page.getByTestId('photo-problem')).toHaveText('This is not the key of this record.');
+    expect((await local(page)).checked).toBeUndefined();
+    await expect(page.getByTestId('key-checked')).toHaveCount(0);
+
+    await set(page, 'fake.photo', `maktuba-key-1:${key}`);
+    await page.getByTestId('key-photo').click();
+    await expect(page.getByTestId('key-checked')).toContainText('This is your key');
+    await expect(page.getByTestId('photo-problem')).toHaveCount(0);
+    expect((await local(page)).checked).toMatch(/^\d{4}-\d\d-\d\d$/);
+    await expectAccessible(page);
+    await page.getByTestId('key-back').click();
+    await expect(page.getByTestId('check-key')).toHaveCount(0);
+});
+
+test('time spent in the camera app does not lock', async ({page}) => {
+    await page.clock.install();
+    await fakeAndroid(page);
+    await openApp(page);
+    await write(page, 'Karim', {amount: '5'});
+    await openApp(page);
+    await page.getByTestId('check-key').click();
+    await set(page, 'fake.photo', 'none');
+    await set(page, 'fake.prompt', 'cancel');
+    await page.getByTestId('key-photo').click();
+    await appActive(page, false);
+    await page.clock.fastForward(120_000);
+    await appActive(page, true);
+    await expect(page.getByTestId('lock-text')).toHaveCount(0);
+    await expect(page.getByTestId('photo-problem')).toBeVisible();
+});
+
+test('in Arabic, the photo of the key as approved @rtl-only', async ({page}) => {
+    await fakeAndroid(page);
+    await openApp(page);
+    await write(page, 'Karim', {amount: '5'});
+    await page.getByTestId('check-key').click();
+    expect(await read(page, 'key-photo')).toBe('تصوير رمز المفتاح للتحقق');
+    await expect(page.locator('mk-key .note')).toHaveText(
+        'التقط الصورة ثم أكّدها. بعدها يقرؤها «مكتوبة» على هذا الهاتف ويحذفها فورًا.',
+    );
+    await page.getByTestId('key-photo').click();
+    expect(await read(page, 'photo-problem')).toBe('تعذّر فتح الكاميرا. يمكن كتابة المفتاح بدلًا من ذلك.');
+    await setTheme(page, 'dark');
+    await expectAccessible(page);
+    await set(page, 'fake.photo', 'none');
+    await page.getByTestId('key-photo').click();
+    await expect
+        .poll(() => read(page, 'photo-problem'))
+        .toBe('لم يُعثر على مفتاح في الصورة. يمكن إعادة التصوير بحيث يظهر الرمز كاملًا، أو كتابة المفتاح.');
+});

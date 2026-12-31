@@ -29,6 +29,7 @@ interface MaktubaPlugin {
     keyState(): Promise<{secure: boolean}>;
     keyLock(options: {secret: string; title: string}): Promise<Locked>;
     keyOpen(options: Locked & {title: string}): Promise<{secret: string}>;
+    keyPhoto(): Promise<{text: string}>;
     about(): Promise<{testBuild: boolean; currency: string}>;
 }
 const Maktuba = registerPlugin<MaktubaPlugin>('Maktuba');
@@ -174,6 +175,23 @@ export const vault = {
         );
     },
 };
+
+/**
+ * Opens the phone's camera app for one photo of the printed key, and gives the text of the QR code in
+ * it. The photo is deleted as soon as it is read. "none": no code in the photo. "stopped": no photo
+ * was taken. "failed": no camera app answered.
+ */
+export async function photoOfKey(): Promise<{text: string} | 'none' | 'stopped' | 'failed'> {
+    if (!isNative()) return 'failed';
+    sentOut = true;
+    return Maktuba.keyPhoto().then(
+        ({text}) => (text ? {text} : 'none'),
+        (e: unknown) => {
+            const code = (e as {code?: string} | null)?.code;
+            return code === 'none' ? 'none' : code === 'cancelled' ? 'stopped' : 'failed';
+        },
+    );
+}
 
 const BROWSER = {local: 'maktuba.local', record: 'maktuba.record'};
 

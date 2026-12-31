@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only this folder of the app's cache can be lent, and only for the time of one photo. -->
+<paths>
+    <cache-path name="photo" path="photo/" />
+</paths>

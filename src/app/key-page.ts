@@ -59,6 +59,17 @@ export class KeyPage extends LocalizedElement {
                 font-size: var(--size-s);
                 color: var(--muted);
             }
+            .note {
+                margin: 10px 0 0;
+                font-size: var(--size-xs);
+                color: var(--muted);
+            }
+            .body .problem {
+                margin: 12px 0 0;
+            }
+            .foot .quiet {
+                text-decoration: underline;
+            }
             .done {
                 margin: 12px 0 0;
                 padding: 10px 12px;
@@ -74,6 +85,8 @@ export class KeyPage extends LocalizedElement {
     @property({attribute: false}) status!: KeyStatus;
     /** The key was checked a moment ago. */
     @property({type: Boolean}) just = false;
+    /** Why the photo taken last did not check the key. */
+    @property({attribute: false}) photo: 'none' | 'other' | 'failed' | 'not_saved' | null = null;
     @state() private qr: Qr | null = null;
 
     back(): void {
@@ -84,11 +97,25 @@ export class KeyPage extends LocalizedElement {
         if (changed.has('secret')) this.qr = await qrOf(QR_PREFIX + digitsOf(this.secret));
     }
 
+    private problem() {
+        const {photo} = this;
+        if (!photo) return nothing;
+        const text =
+            photo === 'none'
+                ? t('key.photo_none')
+                : photo === 'other'
+                  ? t('key.other')
+                  : photo === 'failed'
+                    ? t('key.photo_failed')
+                    : t('notes.failed');
+        return html`<p class="problem" role="alert" id="photo-problem" data-testid="photo-problem">${text}</p>`;
+    }
+
     render() {
         const {checked} = this.status;
         return html`
             ${head(t('key.title'), () => this.back())}
-            <div class="body">
+            <div class="body" tabindex="0" role="group" aria-label=${t('key.title')}>
                 <p class="hint">${t('key.hint')}</p>
                 ${qrPicture(this.qr)} ${keyLines(this.secret)}
                 ${
@@ -99,13 +126,18 @@ export class KeyPage extends LocalizedElement {
                           </p>`
                         : nothing
                 }
+                ${this.problem()}
                 <p class="loss">${t('key.loss')}</p>
+                <p class="note">${t('key.photo_note')}</p>
             </div>
             <div class="foot">
                 <button class="btn" id="key-print" data-testid="key-print" @click=${() => this.tell('mk-sheet')}>
                     ${t('key.print')}
                 </button>
-                <button class="btn ghost" id="key-type" data-testid="key-type" @click=${() => this.tell('mk-check')}>
+                <button class="btn ghost" id="key-photo" data-testid="key-photo" @click=${() => this.tell('mk-photo')}>
+                    ${t('key.photo')}
+                </button>
+                <button class="quiet" id="key-type" data-testid="key-type" @click=${() => this.tell('mk-check')}>
                     ${t('key.type')}
                 </button>
             </div>
