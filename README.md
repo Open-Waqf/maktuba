@@ -3,14 +3,19 @@
 A private record of what you owe, what others owe you, and what you keep for other people (amanah).
 No account, no server, no internet permission.
 
-**State: being built.** You can write an entry, open a person, correct or cancel an entry,
-forgive a debt, take a repayment in another currency, note what was agreed, send one person their
-statement as text, read the totals, and export the page to sign as PDF. Entries are kept in one
-**encrypted file**. Its key is locked by the phone and opens with the fingerprint or the screen lock, and it can be
-printed and checked. After each change, an encrypted copy is written into a folder you choose, for example in Google
-Drive. On a new phone, the record comes back from that copy, or from Android's own backup, with the printed key. The
-whole road has not been reviewed yet, so only the test app (Maktuba Dev) saves. Any other build refuses to save. Use
-invented data only.
+What it does:
+
+- Write what you gave or received, as a debt or an amanah, in any currency. Open a person, correct or cancel an
+  entry, forgive a debt, take a repayment in another currency, note what was agreed.
+- Send one person their entries as text, read the totals, and print the page to sign, or save it as PDF.
+- Write what your family must find: who to call first, where the papers are, where the money is, what you have not
+  fulfilled yet.
+- Everything is kept in one **encrypted file**. Its key is locked by the phone and opens with the fingerprint or the
+  screen lock. It can be printed and checked.
+- After each change, an encrypted copy is written into a folder you choose, for example in Google Drive. On a new
+  phone, the record comes back from that copy, or from Android's own backup, with the printed key.
+
+Only the test app (Maktuba Dev) saves entries. The store build refuses to save.
 
 ## Development
 
@@ -65,7 +70,7 @@ real entries in it.
 - `android/app/src/main/java/org/openwaqf/maktuba/`: the small Android side. `SafeFile.java` swaps a new file in.
 - `android/app/src/main/res/xml/`: what Android's own backup may carry. Only the encrypted record.
 - [docs/TESTING.md](docs/TESTING.md), [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md),
-  [docs/PRIVACY.md](docs/PRIVACY.md), [docs/PHONE-TESTS.md](docs/PHONE-TESTS.md).
+  [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Licence
 

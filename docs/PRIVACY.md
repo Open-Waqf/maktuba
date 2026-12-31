@@ -1,6 +1,6 @@
 # Privacy
 
-Maktuba is being built. This page describes what the current version does, and grows with it.
+What Maktuba keeps, where, and what leaves the phone.
 
 - **What is kept.** Your language and theme, on your phone, chosen in the settings. Your entries are in one encrypted file, in the app's own
   folder. Without the key, the file shows its format, two ids made at random, the moment the record was started
@@ -33,8 +33,6 @@ Maktuba is being built. This page describes what the current version does, and g
   backup may be older than the copy in your folder.
 - **The phone the record came from** sees in the folder that another phone continues the record, by the name of the new
   copy. It then only shows the record and no longer writes.
-- **Not finished.** The format and the way back were reviewed once and corrected. The full rehearsal is still to come. Only the test app (Maktuba Dev) saves: use
-  invented data only. Any other build refuses to save entries.
 - **What is for your family** (who to call first, where the papers are, where the money is, what you have not
   fulfilled yet) is typed by you and kept in the same encrypted record. Nothing in it is counted or sent. Where the
   money is, the app refuses a long run of digits, such as a full card or account number. It cannot know a password

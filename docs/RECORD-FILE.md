@@ -1,9 +1,8 @@
 # The record file
 
 Everything the owner writes is one file, `record/<record id>.mkt`, in the app's own folder. The code is
-`src/lib/record-file.ts`. This is **format 1**. It was reviewed on 31 December 2026 and changed once after that review (the chain and the seal
-below). No real data was written before. From now on, every later version must open it: `tests/fixtures/record-1.mkt` is kept for that, and a test opens it on
-every run.
+`src/lib/record-file.ts`. This is **format 1**. Every later version must open it: `tests/fixtures/record-1.mkt` is kept for that, and a test
+opens it on every run.
 
 ## What is in it
 
