@@ -374,7 +374,7 @@ export class AppRoot extends LocalizedElement {
     }
 
     private async openKey() {
-        const secret = await shownKey();
+        const secret = await shownKey(t('key.prompt'));
         if (!secret) return;
         if (!this.panel.length) this.remember();
         this.secret = secret;

@@ -33,11 +33,11 @@ test('the sentence follows every choice', async ({page}) => {
     expect(await after()).toBe('After saving: You owe Youssef 100 EUR Now: Youssef owes you 300 EUR');
     await page.getByTestId('kind-amanah').check();
     expect(await after()).toBe(
-        'After saving: You keep 400 EUR for Youssef Now: Nothing kept between you in EUR',
+        'After saving: You are keeping 400 EUR for Youssef Now: Nothing kept between you in EUR',
     );
     await page.getByTestId('way-gave').check();
     expect(await after()).toBe(
-        'After saving: Youssef keeps 400 EUR for you Now: Nothing kept between you in EUR',
+        'After saving: Youssef is keeping 400 EUR for you Now: Nothing kept between you in EUR',
     );
     await page.getByTestId('kind-debt').check();
     await page.getByTestId('way-received').check();

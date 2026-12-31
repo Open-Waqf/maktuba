@@ -77,8 +77,15 @@ After each save, the record file is copied as it is, encrypted, into the folder 
   is never touched; the owner is told once that it is there.
 - **One phone writes.** A phone that finds a copy of its record with a higher number than its own, which it did not
   write, knows that another phone continues the record. It stops writing and says so. An install that started the
-  record and has no copy yet stops as soon as it finds any copy of its record: someone else wrote it. An install that
-  brought the record back does not, because the copy it came from is there. It looks at each start, each
+  record and has no copy in this folder yet stops when it finds a copy with a number: only a phone that took the
+  record over writes one. The copy without a number is never a take-over, because a phone that takes a record over
+  never uses that name. It is this phone's own, from an earlier time in the folder or put there by hand. An
+  install that brought the record back is not stopped by the copies it came from.
+- **A folder the owner comes back to.** The names this install wrote are remembered with their folder
+  (`CopyJob.oursIn`), also after the owner changes the folder. Back in a folder it used before, the phone knows its
+  own copies and goes on, under the next free name. Without this it would take them for another phone's and stop
+  itself, with no way out. The mark `restored` reaches Android with the record itself and with each look, so a
+  phone that chose its folder before bringing the record back is not stopped by the copy it came from. It looks at each start, each
   return to the app and before each copy. Only names are read. A folder that does not answer changes nothing, so a
   phone with no network learns it later; what it wrote meanwhile stays in its own file and never replaces the other.
 - **Second chance.** Each save, also one made before the copy is tried, and each copy first plan a job with Android
@@ -102,17 +109,25 @@ Offered only where nothing is written: an empty app, or a record that Android's 
 (`restore` in `src/app/record-store.ts`).
 
 - The owner chooses a file in Android's file screen. Its head is read without the key, to show the day it was written.
-- The key is typed or photographed. It is taken only when it opens the file whole. A file that is cut or changed is
-  refused, because it could hide a loss: the copy before it is in the folder as `.old`.
+- The key is typed or photographed. It is taken only when it opens the file whole and every change in it opens. A
+  file that is cut, or has one changed byte in a change, is refused, because it could hide a loss: the copy before
+  it may be in the folder as `.old`. The seal alone does not see a changed byte inside a change (it holds the end
+  of each one), so `decode` counts those apart, as `damaged`. On the phone itself such a file is still read, see
+  the table above. A copy to bring back is held to more.
 - Only then is anything written: first the key (`local.json`, with a new phone id, the day as the day of the check,
   and the mark `restoring`), then the record file, exactly as it was in the copy, then `local.json` again without the
   mark. Killed between the first two, the next start finds the mark and no record file, and drops the key file: the
   app is empty again and the copy can be brought back again. Without the mark, a new entry would have started a second
   record with the same id and key.
 - When Android brought the record back, the file is already there and only the key is written.
-- When both exist and are the same record, both must be whole and one must hold the other, change for change. The
-  longer one is kept. If they went two ways, or the one on the phone is damaged, the copy is refused and nothing is
-  replaced.
+- When both exist and are the same record, and both are whole, one must hold the other, change for change. The
+  longer one is kept. If they went two ways, the copy is refused and nothing is replaced.
+- When the record that Android brought back is cut or changed and the chosen copy of the same record is whole, the
+  copy is taken. The file that came back is not deleted: it is moved to `<name>.mkt.damaged` in the same folder
+  (`SafeFile.aside`), after the key is written and before the copy is. Without this the app could never be used on
+  that phone.
+- When the key does not open the chosen file but opens the record that Android brought back, that record is the one
+  of this key, and it is opened.
 - `local.json` keeps `restored`. With it the next copy gets a number in the folder, which is how the old phone learns
   that the record moved.
 
@@ -132,6 +147,9 @@ backup takes.
 - **Locked by the phone.** A second key lives in the phone's secure hardware (Android Keystore, AES-256-GCM) and never
   leaves it. It works only after the fingerprint or the screen lock. On Android 11 and newer each use asks by itself.
   Android 8 to 10 cannot do that with a PIN, so there the key works for 15 seconds after the prompt (`KeyVault.java`).
+- **Shown only after the phone asks again.** The key screen opens after a new fingerprint or screen lock, each time,
+  even when the record is already open (`shownKey`). An open record lets someone read the entries. A photo of the
+  key would let them open every copy, for good. A phone with no screen lock has nothing to ask.
 - **A new fingerprint does not destroy it.** Removing the screen lock does: Android then deletes what the hardware keeps.
 - **The spare.** `secret` stays next to `locked` until the key is checked, then goes at the next opening by the phone.
   Without it, someone who removes the screen lock before printing the key would lose the record for good. With it, a

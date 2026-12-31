@@ -33,7 +33,8 @@ machines are noisy. When a change touches startup, compare the number before and
 - `tests/e2e/record-file.spec.ts`: the app is "killed" at five moments of a save (the fake Android bridge stops
   answering), for the first save and a later one. The record must open after each, and the next save must work. Also:
   a record that does not open is never written over, and nothing readable is left in storage.
-- `android/app/src/test/.../SafeFileTest.java`: the swap of the new file, with a half-written file left behind.
+- `android/app/src/test/.../SafeFileTest.java`: the swap of the new file, with a half-written file left behind; a file set aside keeps its
+  bytes, under a name of its own.
 
 ## The key and the opening
 
@@ -44,7 +45,8 @@ machines are noisy. When a change touches startup, compare the number before and
   there; time in the print screen does not count. A phone with no screen lock opens without a prompt and says the risk
   in red. The key is shown, printed and checked by typing, Arabic digits included. The spare goes after the check.
   The phone's key lost before the check: the record still opens. Lost after it: only the printed key opens it, and a
-  wrong one changes nothing. The app killed while the key is being locked: the record still opens.
+  wrong one changes nothing. The app killed while the key is being locked: the record still opens. The key is shown
+  only after the phone asked again, and not when that question is closed.
 - `android/app/src/test/.../MaktubaPluginTest.java`: which Android versions ask at each use, and that only a phone
   with no screen lock counts as "the key is lost".
 - The photo of the key: `tests/unit/qr.test.ts` keeps `tests/fixtures/key-qr.pbm` equal to the code the app draws,
@@ -58,7 +60,8 @@ machines are noisy. When a change touches startup, compare the number before and
 
 - `FolderCopyTest.java`: stopped at each step of a copy, a whole copy is still in the folder and the next run puts
   things right; a folder that refuses changes nothing; the copy of another record, and a copy of this record that this
-  install did not write, are never touched.
+  install did not write, are never touched; a phone that comes back to a folder it used before is not stopped by
+  its own copies there, and what it wrote in one folder says nothing about another.
 - `tests/e2e/copy.spec.ts`: the question once after the first saved entry, "Not now" and the Back button, a folder
   screen closed or missing, every change copied, a failed copy (the entry is saved, the copy before is untouched, the
   next opening tries again), a folder that is gone, another copy in the folder said once, the app killed while copying,
@@ -71,7 +74,9 @@ machines are noisy. When a change touches startup, compare the number before and
 - `tests/e2e/restore.spec.ts`: a copy brought back with the typed key and with a photo of it; a key with digits
   missing, the key of another record, a file that is not a record, a copy cut short, a file screen closed or failing
   (nothing is written in any of them); the record that Android brought back, which has no way around the key; the app
-  killed between the key and the record; no restore offered once something is written; the old phone that only shows
+  killed between the key and the record; a copy with one changed byte inside a change, refused; a record that came
+  back damaged, set aside and never deleted when a whole copy is chosen; a wrong file chosen once, which does not
+  stop the right key; no restore offered once something is written; the old phone that only shows
   the record and says why when the owner tries to write.
 - `FolderCopyTest.java`: the numbers of the copies. The phone that takes a record over is not stopped by the copy it
   came from, and the old one is stopped by the new copy.
@@ -111,11 +116,12 @@ The format is two fixed lines (`maktuba-import-1`, then the column names) and on
 reads it and never writes. Each entry's id is worked out from what its line says, so the same text twice adds nothing.
 
 `tests/unit/import.test.ts`: the answer of an AI app with talk around a code block, commas, tabs and quoted fields,
-every reason a line is refused (an amount like `1,500` is refused, not guessed), Arabic names and digits, the limit
-of 5,000 lines, a name already in the record, the same text twice, two lines that say the same, and an entry brought
-in and then cancelled. `tests/e2e/import.spec.ts`: the request copied, the list shown before anything is written, all
+every reason a line is refused (a comma in an amount is never read, whatever the currency), Arabic names and
+digits, signs nobody sees taken out of names and notes, the limit of 5,000 lines, a name already in the record, a
+name that two people in the record share (the line is left out, not guessed), the same text twice, two lines that
+say the same, and an entry brought in and then cancelled. `tests/e2e/import.spec.ts`: the request copied, the list shown before anything is written, all
 entries saved in one write or none, a text that is not in the format, bad lines with their reason, the format screen,
-a save that fails, Arabic, and a phone the record has left.
+every line shown however many, a save that fails, Arabic, and a phone the record has left.
 
 ## What Android does, and the code relies on
 

@@ -30,7 +30,7 @@ test('a debt in euros paid back in dirhams: both amounts are typed, no rate', as
     await page.getByTestId('purpose-EUR').check();
     await expect(page.getByTestId('settles')).toBeFocused();
     await expect(page.getByTestId('settles')).toHaveValue('');
-    await expect(page.getByText('How much comes off')).toContainText('300');
+    await expect(page.getByText('How much of the')).toContainText('300');
     await expect(page.getByTestId('save')).toBeDisabled();
     await expect(page.getByTestId('settles-problem')).toHaveCount(0);
     await page.getByTestId('settles').fill('300.01');
@@ -180,7 +180,7 @@ test('correcting: both amounts are there, and both can change', async ({page}) =
     await page.getByTestId('line').first().click();
     await expect(page.getByTestId('purpose-EUR')).toBeChecked();
     await expect(page.getByTestId('settles')).toHaveValue('100');
-    await expect(page.getByText('How much comes off')).toContainText('300');
+    await expect(page.getByText('How much of the')).toContainText('300');
     await expect(page.getByTestId('save')).toBeDisabled();
     await page.getByTestId('settles').fill('110');
     expect(await read(page, 'after')).toBe(

@@ -32,7 +32,7 @@ test('one line per currency in each group, doubtful apart, nothing converted', a
         'I am owed, doubtful',
         'Kept for me by others',
     ]);
-    await expect(page.getByTestId('totals-hint')).toContainText('works out no zakat');
+    await expect(page.getByTestId('totals-hint')).toContainText('or work out zakat');
     await page.getByTestId('totals-back').click();
     await expect(page.getByTestId('add')).toBeVisible();
 });

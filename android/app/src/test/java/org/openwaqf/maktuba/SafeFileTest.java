@@ -36,6 +36,23 @@ public class SafeFileTest {
         assertArrayEquals(new String[] {"a.mkt"}, record().getParentFile().list());
     }
 
+    /** A file that cannot be read is moved out of the way, never deleted, and never over another one. */
+    @Test
+    public void aFileSetAsideIsKeptUnderANameOfItsOwn() throws IOException {
+        assertNull(SafeFile.aside(record()));
+        SafeFile.write(record(), OLD);
+        File first = SafeFile.aside(record());
+        assertEquals("a.mkt.damaged", first.getName());
+        assertFalse(record().exists());
+        assertArrayEquals(OLD, SafeFile.read(first));
+        // A shorter file can now take the place, which a record that only grows would refuse.
+        SafeFile.grow(record(), new byte[] {9});
+        File second = SafeFile.aside(record());
+        assertEquals("a.mkt.damaged-2", second.getName());
+        assertArrayEquals(OLD, SafeFile.read(first));
+        assertArrayEquals(new byte[] {9}, SafeFile.read(second));
+    }
+
     /** The app was killed while it wrote the new file: half of it is left next to the old one. */
     @Test
     public void killedWhileWritingKeepsTheOldFile() throws IOException {

@@ -8,8 +8,10 @@ import static org.junit.Assert.assertTrue;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import org.junit.Test;
 
@@ -195,6 +197,27 @@ public class FolderCopyTest {
         assertFalse(FolderCopy.movedOn(none, RECORD, "", none, true));
         // A first copy in an empty folder, or beside another record, is nobody's take-over.
         assertFalse(FolderCopy.movedOn(Arrays.asList(OTHER, "holiday.jpg"), RECORD, "", none, false));
+    }
+
+    @Test
+    public void aPhoneIsNotStoppedByItsOwnCopyInAFolderItComesBackTo() {
+        List<String> none = Arrays.asList();
+        // The owner changed the folder and came back. The first copy is there, and nothing says here
+        // that this phone wrote it: the first name is never a take-over, so the phone goes on.
+        assertFalse(FolderCopy.movedOn(Arrays.asList(NAME, NAME + ".old"), RECORD, "", none, false));
+        // The same for a backup of the record that the owner put into the folder by hand.
+        assertFalse(FolderCopy.movedOn(Arrays.asList(NAME), RECORD, "", none, false));
+        // Its new copy does not write over that one.
+        assertEquals(SECOND, FolderCopy.freeName(Arrays.asList(NAME), RECORD, false));
+        // Back a second time: the second copy is its own too, as remembered for this folder.
+        Set<String> kept = new HashSet<>(Arrays.asList(CopyJob.inFolder("x", NAME), CopyJob.inFolder("x", SECOND), CopyJob.inFolder("y", NAME)));
+        assertEquals(new HashSet<>(Arrays.asList(NAME, SECOND)), CopyJob.oursIn(kept, "x", null));
+        assertFalse(FolderCopy.movedOn(Arrays.asList(NAME, SECOND), RECORD, "", CopyJob.oursIn(kept, "x", null), false));
+        // What it wrote in one folder says nothing about another: there, a second copy is another phone's.
+        assertEquals(new HashSet<>(Arrays.asList(NAME)), CopyJob.oursIn(kept, "y", null));
+        assertTrue(FolderCopy.movedOn(Arrays.asList(NAME, SECOND), RECORD, "", CopyJob.oursIn(kept, "y", null), false));
+        // A folder whose name starts like another one's is not that one.
+        assertEquals(new HashSet<>(Arrays.asList(THIRD)), CopyJob.oursIn(kept, "xy", THIRD));
     }
 
     @Test

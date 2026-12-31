@@ -59,7 +59,8 @@ interface MaktubaPlugin {
     copy(options: {text: string}): Promise<void>;
     print(options: {html: string; name: string}): Promise<{done: boolean}>;
     recordOpen(options: {name?: string}): Promise<Found>;
-    recordWrite(options: {name: string; data: string}): Promise<void>;
+    recordWrite(options: {name: string; data: string; restored: boolean}): Promise<void>;
+    recordAside(options: {name: string}): Promise<void>;
     localWrite(options: {text: string}): Promise<void>;
     keyState(): Promise<{secure: boolean}>;
     keyLock(options: {secret: string; title: string}): Promise<Locked>;
@@ -70,7 +71,7 @@ interface MaktubaPlugin {
     copyFolder(): Promise<Partial<CopyAnswer>>;
     copyNow(options: {name: string; restored: boolean}): Promise<Partial<CopyAnswer>>;
     shield(options: {on: boolean}): Promise<void>;
-    copyLook(): Promise<Partial<CopyAnswer>>;
+    copyLook(options: {restored: boolean}): Promise<Partial<CopyAnswer>>;
     recordPick(): Promise<{data: string}>;
     recordSend(options: {name: string}): Promise<void>;
     about(): Promise<{testBuild: boolean; currency: string}>;
@@ -282,9 +283,9 @@ export const copies = {
         return Maktuba.copyNow({name, restored}).then(copyOf, () => copies.state());
     },
     /** Looks into the folder: does another phone continue this record? */
-    async look(): Promise<CopyState | null> {
+    async look(restored: boolean): Promise<CopyState | null> {
         if (!isNative()) return NO_COPY;
-        return Maktuba.copyLook().then(copyOf, () => copies.state());
+        return Maktuba.copyLook({restored}).then(copyOf, () => copies.state());
     },
     /** Opens the share menu with the encrypted record file. False when it could not. */
     async send(name: string): Promise<boolean> {
@@ -336,9 +337,19 @@ export const disk = {
             data: record?.data ?? null,
         };
     },
-    async writeRecord(name: string, data: string): Promise<void> {
-        if (isNative()) await Maktuba.recordWrite({name, data});
+    /** `restored`: this record came from a copy, which Android must know before it looks into a folder. */
+    async writeRecord(name: string, data: string, restored: boolean): Promise<void> {
+        if (isNative()) await Maktuba.recordWrite({name, data, restored});
         else localStorage.setItem(BROWSER.record, JSON.stringify({name, data}));
+    },
+    /** Moves a record file that cannot be read out of the way. It is kept under another name. */
+    async setAside(name: string): Promise<void> {
+        if (isNative()) await Maktuba.recordAside({name});
+        else {
+            const there = localStorage.getItem(BROWSER.record);
+            if (there) localStorage.setItem(`${BROWSER.record}.damaged`, there);
+            localStorage.removeItem(BROWSER.record);
+        }
     },
     async writeLocal(text: string): Promise<void> {
         if (isNative()) await Maktuba.localWrite({text});

@@ -175,6 +175,10 @@ describe('a damaged file', () => {
         hurt[placeOf(bytes, blocks, 1) + 4 + 20]! ^= 1;
         const found = await opened(hurt);
         expect(good(found)).toEqual({changes: [changes[0], changes[2], changes[3]], unread: 1, whole: true});
+        // The seal holds, so the file is still "whole": the count of damaged blocks says what the seal
+        // cannot, and a restore refuses such a copy.
+        expect(found.damaged).toBe(1);
+        expect((await opened(bytes)).damaged).toBe(0);
         // The damaged block is still there, byte for byte.
         expect(found.blocks).toHaveLength(4);
         expect(toBase64(found.blocks[1]!)).toBe(

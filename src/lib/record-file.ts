@@ -54,6 +54,11 @@ export interface Opened {
     readonly changes: readonly Change[];
     /** How many changes could not be read. */
     readonly unread: number;
+    /**
+     * How many blocks the key does not open: their bytes were changed. A change of a kind this version
+     * does not know is not one of them. The seal does not see this: it holds the end of each block only.
+     */
+    readonly damaged: number;
     /** The file is whole: every block is in its place and the seal is right. Only then may it be written again. */
     readonly whole: boolean;
 }
@@ -225,10 +230,10 @@ export async function decode(file: Uint8Array, secret: Uint8Array<ArrayBuffer>):
     const inPlace = blocks.length === head.blocks && rest.length - at === NONCE + TAG;
     const sealed = inPlace && (await unlock(key, rest.subarray(at), sealData(start, blocks.at(-1)))) !== null;
 
-    const read = await Promise.all(
-        blocks.map((b, i) => unlock(key, b, blockData(head.record, i, blocks[i - 1])).then(changeIn)),
+    const plain = await Promise.all(
+        blocks.map((b, i) => unlock(key, b, blockData(head.record, i, blocks[i - 1]))),
     );
-    const changes = read.filter((c) => c !== null);
+    const changes = plain.map(changeIn).filter((c) => c !== null);
     // Nothing opens and the seal does not either: this is not the key of this file.
     if (!sealed && !changes.length) return 'unreadable';
     return {
@@ -236,6 +241,7 @@ export async function decode(file: Uint8Array, secret: Uint8Array<ArrayBuffer>):
         blocks,
         changes,
         unread: Math.max(head.blocks, blocks.length) - changes.length,
+        damaged: plain.filter((p) => p === null).length,
         whole: sealed,
     };
 }

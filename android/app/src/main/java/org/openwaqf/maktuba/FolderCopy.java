@@ -87,15 +87,20 @@ final class FolderCopy {
      * copy beside the old one, under the next number, so the old phone sees it here without opening
      * anything, and the new phone is not stopped by the copy it came from.
      *
-     * `mine` is the name of our copy, "" before the first one. With a copy of our own: a copy of this
-     * record with a higher number, that we did not write. Before our first copy: any copy of this record
-     * that we did not write, unless our record came from a copy itself (`restored`), in which case those
-     * are the copies it came from.
+     * `mine` is the name of our copy, "" before the first one in this folder. With a copy of our own: a
+     * copy of this record with a higher number, that we did not write. Before our first copy here: a
+     * copy with a number above the first, that we did not write, unless our record came from a copy
+     * itself (`restored`), in which case those are the copies it came from.
+     *
+     * The first name is never a take-over: a phone that takes a record over never uses it (`freeName`).
+     * So a file under that name is this phone's own, from an earlier time in this folder or sent there
+     * by hand, and must not stop it.
      */
     static boolean movedOn(List<String> names, String record, String mine, Collection<String> ours, boolean restored) {
         int my = number(mine, record);
         if (my == 0 && restored) return false;
-        for (String name : names) if (number(name, record) > my && !ours.contains(copyOf(name))) return true;
+        int first = Math.max(my, 1);
+        for (String name : names) if (number(name, record) > first && !ours.contains(copyOf(name))) return true;
         return false;
     }
 

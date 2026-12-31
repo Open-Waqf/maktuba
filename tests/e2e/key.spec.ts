@@ -64,6 +64,47 @@ test('the first save makes the key, and the next opening locks it in the phone',
     await expect(page.getByTestId('open')).toHaveCount(1);
 });
 
+test('the key is shown only after the phone asked again, and never when its question is closed', async ({
+    page,
+}) => {
+    await fakeAndroid(page);
+    await openApp(page);
+    await write(page, 'Karim', {amount: '5'});
+    // The next opening locks the key in the phone.
+    await openApp(page);
+    expect((await local(page)).locked).toBeTruthy();
+    const before = (await prompts(page)).length;
+
+    // Someone holds the open phone, and is not its owner: the question is closed, no key on screen.
+    await set(page, 'fake.prompt', 'cancel');
+    await page.getByTestId('check-key').click();
+    await expect(page.getByTestId('check-key')).toBeVisible();
+    await expect(page.getByTestId('key-digits')).toHaveCount(0);
+    const asked = (await prompts(page)).slice(before);
+    expect(asked.map((c) => [c.method, c.options.title])).toEqual([['keyOpen', 'Show your key']]);
+    // The same from the settings.
+    await page.getByTestId('open-settings').click();
+    await page.getByTestId('open-key').click();
+    await expect(page.getByTestId('key-digits')).toHaveCount(0);
+    await expect(page.getByTestId('open-key')).toBeVisible();
+
+    // The owner passes it: the key is shown.
+    await set(page, 'fake.prompt', null);
+    await page.getByTestId('open-key').click();
+    await expect(page.getByTestId('key-digits')).toBeVisible();
+});
+
+test('a phone that lost its locked key still shows the key it holds', async ({page}) => {
+    await fakeAndroid(page);
+    await openApp(page);
+    await write(page, 'Karim', {amount: '5'});
+    await openApp(page);
+    // Not checked yet, so the spare is still there and the record is open.
+    await set(page, 'fake.prompt', 'lost');
+    await page.getByTestId('check-key').click();
+    await expect(page.getByTestId('key-digits')).toBeVisible();
+});
+
 test('the record stays closed when the prompt is closed', async ({page}) => {
     await fakeAndroid(page);
     await openApp(page);
@@ -376,7 +417,7 @@ test('in Arabic, as approved @rtl-only', async ({page}) => {
     expect(sheet).toContain(
         'هذا المفتاح يفتح النسخة المشفّرة من سجلّي على هاتف جديد. تُحفظ هذه الورقة في البيت، لا مع الهاتف.',
     );
-    expect(sheet).toContain('من يملك هذه الورقة ونسخة من السجلّ يستطيع قراءته.');
+    expect(sheet).toContain('كل من لديه هذه الورقة ونسخة من السجلّ يستطيع قراءته.');
     await page.getByTestId('key-back').click();
 
     await page.getByTestId('key-type').click();
@@ -505,7 +546,7 @@ test('a photo of the printed key checks it, and any other photo changes nothing'
     }
     await set(page, 'fake.photo', `maktuba-key-1:${digitsOf(makeSecret())}`);
     await page.getByTestId('key-photo').click();
-    await expect(page.getByTestId('photo-problem')).toHaveText('This is not the key of this record.');
+    await expect(page.getByTestId('photo-problem')).toHaveText('This is not the key for this record.');
     expect((await local(page)).checked).toBeUndefined();
     await expect(page.getByTestId('key-checked')).toHaveCount(0);
 
@@ -541,9 +582,9 @@ test('in Arabic, the photo of the key as approved @rtl-only', async ({page}) => 
     await openApp(page);
     await write(page, 'Karim', {amount: '5'});
     await page.getByTestId('check-key').click();
-    expect(await read(page, 'key-photo')).toBe('تصوير رمز المفتاح للتحقق');
+    expect(await read(page, 'key-photo')).toBe('تصوير المفتاح المطبوع للتحقق');
     await expect(page.locator('mk-key .note')).toHaveText(
-        'التقط الصورة ثم أكّدها. بعدها يقرؤها «مكتوبة» على هذا الهاتف ويحذفها فورًا.',
+        'التقط الصورة ثم أكّدها. بعدها يقرؤها تطبيق «مكتوبة» على هذا الهاتف ويحذفها فورًا.',
     );
     await page.getByTestId('key-photo').click();
     expect(await read(page, 'photo-problem')).toBe('تعذّر فتح الكاميرا. يمكن كتابة المفتاح بدلًا من ذلك.');

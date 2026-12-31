@@ -154,7 +154,20 @@ test('a file that is not a record, a damaged copy or a closed file screen change
     await expect(page.getByTestId('restore-day')).toBeVisible();
     await typeKey(page, copy.key);
     await expect(page.getByTestId('restore-problem')).toContainText(
-        'This copy could not be read. Nothing was changed. The folder also holds the copy before it',
+        'This copy could not be read. Nothing was changed. The folder may also hold the copy before it',
+    );
+    expect(await disk(page)).toEqual({local: null, record: null});
+
+    // A copy of the right length with one byte changed inside its last entry. The seal does not see
+    // it, but the entry would be missing: the copy is refused, not brought back with a hole.
+    const bytes = Uint8Array.from(atob(copy.data), (c) => c.charCodeAt(0));
+    bytes[bytes.length - 49] = (bytes[bytes.length - 49] as number) ^ 1;
+    await pressBack(page);
+    await set(page, 'fake.file', btoa(String.fromCharCode(...bytes)));
+    await page.getByTestId('restore-pick').click();
+    await typeKey(page, copy.key);
+    await expect(page.getByTestId('restore-problem')).toContainText(
+        'This copy could not be read. Nothing was changed.',
     );
     expect(await disk(page)).toEqual({local: null, record: null});
 
@@ -173,7 +186,7 @@ test('the record that Android brought back opens with the key, and with nothing 
     await set(page, 'fake.copy', 'new');
     await openApp(page);
     await expect(page.getByTestId('restore-came')).toHaveText(
-        'Your record came back with this phone. Only your key opens it.',
+        'Your record is already on this phone. Only your key opens it.',
     );
     expect(await read(page, 'restore-day')).toMatch(/^Copy written on \d+ \S+ \d{4} at \d\d:\d\d$/);
     // No way around the key.
@@ -259,7 +272,31 @@ test('after a restore that was stopped, a new entry starts a record of its own',
     expect(await stored(page)).toHaveLength(2);
 });
 
-test('a record that came back damaged is never replaced by a chosen copy', async ({page}) => {
+test('a wrong file chosen once does not stop the key of the record that came back', async ({page}) => {
+    const copy = await oldPhone(page);
+    const mine = (await disk(page)).record as {name: string; data: string};
+    // The record of someone else, with a key of its own.
+    await page.evaluate(() => localStorage.clear());
+    await openApp(page);
+    await write(page, 'Samir', {amount: '3'});
+    const theirs = (await disk(page)).record as {name: string; data: string};
+    expect(theirs.name).not.toBe(mine.name);
+
+    await page.evaluate(() => localStorage.clear());
+    await set(page, 'maktuba.record', JSON.stringify(mine));
+    await set(page, 'fake.file', theirs.data);
+    await openApp(page);
+    await expect(page.getByTestId('restore-came')).toBeVisible();
+    await page.getByTestId('restore-pick').click();
+    await typeKey(page, copy.key);
+    await expect(page.getByTestId('restore-done')).toBeVisible();
+    await expect(page.getByTestId('open').first()).toContainText('Karim');
+    expect((await disk(page)).record).toEqual(mine);
+});
+
+test('a record that came back damaged is set aside, never deleted, for a whole copy that is chosen', async ({
+    page,
+}) => {
     const older = await oldPhone(page);
     await write(page, 'Karim', {amount: '9'});
     const fresher = (await disk(page)).record as {name: string; data: string};
@@ -271,8 +308,36 @@ test('a record that came back damaged is never replaced by a chosen copy', async
     await openApp(page);
     await page.getByTestId('restore-pick').click();
     await typeKey(page, older.key);
+    // Before, the app was stuck here: the record on the phone could not be read, and no copy was taken.
+    await expect(page.getByTestId('restore-done')).toBeVisible();
+    expect((await disk(page)).record).toMatchObject({name: fresher.name, data: older.data});
+    expect(await stored(page)).toHaveLength(3);
+    // What came back is still on the phone, byte for byte, under another name.
+    const aside = await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('maktuba.record.damaged') ?? 'null'),
+    );
+    expect(aside).toEqual({name: fresher.name, data: cut});
+
+    // The same when what came back has one changed byte in an entry, and the chosen copy is whole.
+    const bytes = Uint8Array.from(atob(fresher.data), (c) => c.charCodeAt(0));
+    bytes[bytes.length - 49] = (bytes[bytes.length - 49] as number) ^ 1;
+    const hurt = btoa(String.fromCharCode(...bytes));
+    await page.evaluate(() => localStorage.clear());
+    await set(page, 'maktuba.record', JSON.stringify({name: fresher.name, data: hurt}));
+    await set(page, 'fake.file', fresher.data);
+    await openApp(page);
+    await page.getByTestId('restore-pick').click();
+    await typeKey(page, older.key);
+    await expect(page.getByTestId('restore-done')).toBeVisible();
+    expect((await disk(page)).record?.data).toBe(fresher.data);
+
+    // Alone, with no copy chosen, it is refused and stays where it is.
+    await page.evaluate(() => localStorage.clear());
+    await set(page, 'maktuba.record', JSON.stringify({name: fresher.name, data: hurt}));
+    await openApp(page);
+    await typeKey(page, older.key);
     await expect(page.getByTestId('restore-problem')).toContainText('This copy could not be read.');
-    expect(await disk(page)).toEqual({local: null, record: {name: fresher.name, data: cut}});
+    expect(await disk(page)).toEqual({local: null, record: {name: fresher.name, data: hurt}});
 });
 
 test('a phone that already holds entries is not offered a restore', async ({page}) => {
@@ -288,7 +353,7 @@ test('the old phone only shows the record once another phone continues it', asyn
     await set(page, 'fake.folder', 'moved');
     await openApp(page);
     expect(await read(page, 'read-only')).toMatch(
-        /^This record now continues on another phone\. Here it can only be read, as it was on \d+ \S+ \d{4}\.$/,
+        /^This record is now used on another phone\. On this phone it can only be read, as it was on \d+ \S+ \d{4}\.$/,
     );
     await expect(page.getByTestId('add')).toHaveCount(0);
     await expect(page.getByTestId('copy-problem')).toHaveCount(0);
@@ -296,7 +361,7 @@ test('the old phone only shows the record once another phone continues it', asyn
     // It can still be read. A try to write says why not, and writes nothing.
     await page.getByTestId('open').first().click();
     await page.getByTestId('person-add').click();
-    await expect(page.getByTestId('refused')).toContainText('This record now continues on another phone.');
+    await expect(page.getByTestId('refused')).toContainText('This record is now used on another phone.');
     await expect(page.getByTestId('amount')).toHaveCount(0);
     expect((await disk(page)).record?.data).toBe(before);
     await expectAccessible(page);
@@ -326,7 +391,7 @@ test('in Arabic, the restore as approved @rtl-only', async ({page}) => {
     await set(page, 'fake.pick', null);
     await set(page, 'fake.file', copy.data);
     await page.getByTestId('restore-pick').click();
-    expect(await read(page, 'restore-day')).toMatch(/^نسخة كُتبت في \d+ \S+ \d{4} الساعة \d\d:\d\d$/);
+    expect(await read(page, 'restore-day')).toMatch(/^نسخة حُفظت في \d+ \S+ \d{4} الساعة \d\d:\d\d$/);
     await page.getByTestId('restore-type').click();
     expect(await read(page, 'restore-open')).toBe('فتح السجلّ');
     await typeKey(page, copy.key);
@@ -338,7 +403,7 @@ test('in Arabic, the restore as approved @rtl-only', async ({page}) => {
     await set(page, 'fake.folder', 'moved');
     await openApp(page);
     expect(await read(page, 'read-only')).toMatch(
-        /^هذا السجلّ يُكمَل الآن على هاتف آخر\. هنا يمكن قراءته فقط، كما كان في \d+ \S+ \d{4}\.$/,
+        /^يستمرّ هذا السجلّ الآن على هاتف آخر\. هنا يمكن قراءته فقط، كما كان في \d+ \S+ \d{4}\.$/,
     );
 
     // And when Android brought it back.

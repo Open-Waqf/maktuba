@@ -40,7 +40,7 @@ test('old records are read, shown, and brought in only after the tap', async ({p
 
     // The request goes to the clipboard as it is, for the AI app.
     await page.getByTestId('import-copy').click();
-    await expect(page.getByTestId('import-copied')).toHaveText('The request is copied.');
+    await expect(page.getByTestId('import-copied')).toHaveText('Request copied.');
     const copies = (await nativeCalls(page, 'Maktuba')).filter((c) => c.method === 'copy');
     expect(copies.at(-1)?.options).toMatchObject({text: IMPORT_REQUEST});
 
@@ -83,7 +83,7 @@ test('the same text again adds nothing, and one more line adds one', async ({pag
     await check(page, OLD);
     await expect(page.getByTestId('import-sum')).toHaveText('Entries: 0 · People: 0');
     await expect(page.getByTestId('import-known')).toHaveText(
-        'Lines already in your record: 3. They are left out.',
+        'Lines already in your record: 3. They will be left out.',
     );
     await expect(page.getByTestId('import-save')).toBeDisabled();
     await expectAccessible(page);
@@ -134,6 +134,40 @@ test('a text that is not in the format is refused, and a bad line is shown with 
     expect((await stored(page)).filter((c) => c.type === 'person')).toHaveLength(1);
 });
 
+test('every line is shown before the tap, however many, and a shared name is not guessed', async ({page}) => {
+    await fakeAndroid(page);
+    await openApp(page);
+    // Two people called Karim, as the app allows.
+    await write(page, 'Karim', {amount: '5'});
+    await page.getByTestId('add').click();
+    await page.getByTestId('who-search').fill('Karim');
+    await page.getByTestId('person-new').click();
+    await page.getByTestId('amount').fill('6');
+    await page.getByTestId('save').click();
+    await expect(page.getByTestId('saved')).toBeVisible();
+    await expect(page.getByTestId('open').filter({hasText: 'Karim'})).toHaveCount(2);
+
+    await openImport(page);
+    const many = Array.from({length: 250}, (_, i) => `Person ${i + 1};2024-01-01;gave;debt;${i + 1};MAD`);
+    await check(
+        page,
+        text(...many, 'Karim;2024-03-12;gave;debt;1200;MAD', 'Ali;2024-03-12;gave;debt;1,200;KWD'),
+    );
+    await expect(page.getByTestId('import-sum')).toHaveText('Entries: 250 · People: 250');
+    // Not the first 200 only: the last line can be read before it is brought in.
+    await expect(page.getByTestId('good-line')).toHaveCount(250);
+    await expect(page.getByTestId('good-line').last()).toContainText('Person 250');
+    await expect(page.getByTestId('bad-line')).toHaveCount(2);
+    await expect(page.getByTestId('bad-line').first()).toContainText(
+        'Two people in your record have this name. Add this entry by hand.',
+    );
+    await expect(page.getByTestId('bad-line').last()).toContainText('Digits only, with a dot for decimals.');
+    await page.getByTestId('import-save').click();
+    await expect(page.getByTestId('saved')).toHaveText('Old records brought in: 250');
+    // Neither Karim got the line.
+    expect((await stored(page)).filter((c) => c.type === 'movement')).toHaveLength(252);
+});
+
 test('the format is shown for those who prepare the lines themselves', async ({page}) => {
     await fakeAndroid(page);
     await openApp(page);
@@ -176,7 +210,7 @@ test('in Arabic', async ({page}) => {
     await expect(page.getByTestId('bad-line')).toContainText('التاريخ ليس يومًا صحيحًا، أو هو بعد اليوم.');
     await expectAccessible(page);
     await page.getByTestId('import-save').click();
-    await expect(page.getByTestId('saved')).toHaveText('سجلّات قديمة أُدخلت: 3');
+    await expect(page.getByTestId('saved')).toHaveText('تم إدخال سجلّات قديمة: 3');
 });
 
 test('a phone the record has left does not offer it', async ({page}) => {

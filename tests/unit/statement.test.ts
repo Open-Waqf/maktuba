@@ -69,7 +69,7 @@ Youssef still owes me:
 • 2 000 MAD
 • 400 EUR
 
-Agreed: after the harvest. By 30 June 2027`);
+Agreed: after the harvest. Due by 30 June 2027`);
     });
 
     it('the same in Arabic', () => {
@@ -78,14 +78,14 @@ Agreed: after the harvest. By 30 June 2027`);
 27 ديسمبر 2026
 
 • 3 أكتوبر 2026: أقرضتُ يوسف 2 000 MAD، نقدًا
-• 12 أكتوبر 2026: أقرضتُ يوسف 500 EUR، تحويل
+• 12 أكتوبر 2026: أقرضتُ يوسف 500 EUR، تحويل بنكي
 • 20 ديسمبر 2026: استلمتُ من يوسف 1 080 MAD مقابل 100 EUR من الدَّين
 
 الباقي لي عند يوسف:
 • 2 000 MAD
 • 400 EUR
 
-الاتفاق: بعد الحصاد. الموعد: 30 يونيو 2027`);
+الاتفاق: بعد الحصاد. موعد السداد: 30 يونيو 2027`);
     });
 
     it('what I owe, and amanahs both ways in their own part', () => {
@@ -117,10 +117,10 @@ Amanahs
 • 3 Dec 2026: I left 70 GBP with Youssef
 • 4 Dec 2026: Youssef returned 20 GBP to me
 
-I still keep for Youssef:
+I am still keeping for Youssef:
 • 250 USD
 
-Youssef still keeps for me:
+Youssef is still keeping for me:
 • 50 GBP`);
         const arabic = text(all, {locale: 'ar'});
         for (const said of [
@@ -205,7 +205,7 @@ I still owe Youssef:
     it('only a date was agreed', () => {
         const who: Person = {...youssef, agreed: {by: '2027-06-30'}};
         expect(text([move('gave', '5 EUR', '2026-10-01')], {agreed: true}, who)).toMatch(
-            /\nAgreed: By 30 June 2027$/,
+            /\nAgreed: Due by 30 June 2027$/,
         );
     });
 });

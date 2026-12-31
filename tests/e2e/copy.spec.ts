@@ -76,7 +76,7 @@ test('"Not now" keeps a line on home until a folder is chosen', async ({page}) =
     await set(page, 'fake.folder', 'none');
     await page.getByTestId('copy-folder').click();
     await expect(page.getByTestId('folder-problem')).toHaveText(
-        'This phone could not open its folder screen.',
+        'This phone could not open the screen to choose a folder.',
     );
 
     await page.getByTestId('copy-later').click();
@@ -117,7 +117,7 @@ test('a copy that cannot be written says so, changes nothing in the record, and 
     await set(page, 'fake.folder', 'fails');
     await write(page, 'Karim', {amount: '7'});
     await expect(page.getByTestId('copy-problem')).toContainText(
-        'The copy could not be written. Your record is safe on this phone. Last copy:',
+        'The copy could not be written. Your record is still on this phone. Last copy:',
     );
     expect(await read(page, 'copy-problem')).toMatch(
         /Last copy: \d+ \S+, \d\d:\d\d\. Try again Send a backup of my record$/,
@@ -162,7 +162,7 @@ test('a folder that is gone asks for a new one', async ({page}) => {
     await set(page, 'fake.folder', 'gone');
     await write(page, 'Karim', {amount: '5'});
     await expect(page.getByTestId('copy-problem')).toContainText(
-        'The folder of your copy is no longer there. Your record is safe on this phone.',
+        'The folder for your copy is no longer there. Your record is still on this phone.',
     );
     await expect(page.getByTestId('copy-retry')).toHaveCount(0);
     await set(page, 'fake.folder', null);
@@ -234,11 +234,11 @@ test('in Arabic, the copy as approved @rtl-only', async ({page}) => {
     await newPhone(page);
     await write(page, 'Karim', {amount: '5'}, 'copy-ask');
     await expect(page.locator('mk-copy h1')).toHaveText('نسخة خارج الهاتف');
-    expect(await read(page, 'copy-ask')).toBe('اختر مكان حفظ نسختك');
+    expect(await read(page, 'copy-ask')).toBe('اختيار مكان حفظ نسختك');
     await expect(page.locator('mk-copy .body p')).toHaveText([
-        'بعد كل تغيير، يكتب «مكتوبة» نسخة مشفّرة من سجلّك في مجلّد تختاره، مثلًا في Google Drive.',
+        'بعد كل تغيير، يحفظ تطبيق «مكتوبة» نسخة مشفّرة من سجلّك في مجلّد من اختيارك، مثلًا في Google Drive.',
         'لا يفتح النسخة إلا مفتاحك. إذا فقدت الهاتف والمفتاح معًا، فلا أحد يستطيع استرجاع سجلّك.',
-        '«مكتوبة» لا يتصل بالإنترنت. تطبيق المجلّد، مثل Drive، هو الذي يرسل النسخة.',
+        'تطبيق «مكتوبة» لا يتصل بالإنترنت. تطبيق المجلّد، مثل Drive، هو الذي يرسل النسخة.',
     ]);
     expect(await read(page, 'copy-folder')).toBe('اختيار مجلّد');
     expect(await read(page, 'copy-later')).toBe('ليس الآن');
@@ -251,12 +251,12 @@ test('in Arabic, the copy as approved @rtl-only', async ({page}) => {
     await set(page, 'fake.folder', 'other');
     await page.getByTestId('copy-none').click();
     expect(await read(page, 'copy-other')).toBe(
-        'في هذا المجلّد نسخة لسجلّ آخر. تُركت كما هي، ونسختك تُكتب بجانبها. حسنًا',
+        'في هذا المجلّد نسخة لسجلّ آخر. تُركت كما هي، ونسختك تُحفظ بجانبها. حسنًا',
     );
     await set(page, 'fake.folder', 'fails');
     await write(page, 'Karim', {amount: '7'});
     expect(await read(page, 'copy-problem')).toMatch(
-        /^تعذّرت كتابة النسخة\. سجلّك محفوظ على هذا الهاتف\. آخر نسخة: \d+ \S+، \d\d:\d\d\. إعادة المحاولة إرسال نسخة احتياطية من سجلّي$/,
+        /^تعذّر حفظ النسخة\. سجلّك محفوظ على هذا الهاتف\. آخر نسخة: \d+ \S+، \d\d:\d\d\. إعادة المحاولة إرسال نسخة احتياطية من سجلّي$/,
     );
     await set(page, 'fake.folder', 'gone');
     await page.getByTestId('copy-retry').click();

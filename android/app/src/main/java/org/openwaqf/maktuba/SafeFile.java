@@ -17,6 +17,8 @@ final class SafeFile {
 
     static final String NEW = ".new";
 
+    static final String ASIDE = ".damaged";
+
     private SafeFile() {}
 
     static void write(File target, byte[] bytes) throws IOException {
@@ -50,6 +52,18 @@ final class SafeFile {
     static void grow(File target, byte[] bytes) throws IOException {
         if (target.isFile() && bytes.length < target.length()) throw new IOException("Shorter than what is there");
         write(target, bytes);
+    }
+
+    /**
+     * Moves a file out of the way under a name of its own, "<name>.damaged" or the next free one, and
+     * says which. Nothing of it is changed or deleted. Null when there is no such file.
+     */
+    static File aside(File target) throws IOException {
+        if (!target.isFile()) return null;
+        File to = new File(target.getPath() + ASIDE);
+        for (int n = 2; to.exists(); n++) to = new File(target.getPath() + ASIDE + "-" + n);
+        Files.move(target.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE);
+        return to;
     }
 
     /** The whole file, or null when there is none. A leftover "<name>.new" is never read. */

@@ -226,6 +226,25 @@ public class MaktubaPlugin extends Plugin {
         }
     }
 
+    /**
+     * Moves a record file that cannot be read out of the way, so that a whole copy of the same record
+     * can take its place. The file is kept, under another name, in the same folder.
+     */
+    @PluginMethod
+    public synchronized void recordAside(PluginCall call) {
+        String name = call.getString("name");
+        if (!isRecordName(name)) {
+            call.reject("Not a record");
+            return;
+        }
+        try {
+            SafeFile.aside(new File(records(), name));
+            call.resolve();
+        } catch (IOException | RuntimeException e) {
+            call.reject("The record was not moved");
+        }
+    }
+
     /** Puts a new record file in place of the old one. Answers only when it is on the disk. */
     @PluginMethod
     public synchronized void recordWrite(PluginCall call) {
@@ -238,7 +257,7 @@ public class MaktubaPlugin extends Plugin {
         try {
             SafeFile.grow(new File(records(), name), Base64.decode(data, Base64.NO_WRAP));
             // The copy outside the phone is owed from this moment, also if the app is killed right now.
-            CopyJob.owed(getContext(), name);
+            CopyJob.owed(getContext(), name, Boolean.TRUE.equals(call.getBoolean("restored", false)));
             call.resolve();
         } catch (IOException | RuntimeException e) { // No room left, for example. The old file is untouched.
             call.reject("The record was not written");
@@ -530,8 +549,9 @@ public class MaktubaPlugin extends Plugin {
             SharedPreferences.Editor edit = prefs.edit();
             if (old != null && !old.equals(tree.toString())) {
                 CopyJob.Tree.letGo(getContext(), Uri.parse(old));
-                // Another folder: what is in it was not written by this app.
-                edit.remove(CopyJob.FILE).remove(CopyJob.OURS).remove(CopyJob.SIZE).remove(CopyJob.LAST);
+                // Another folder: no copy of ours is known there yet. The names written in the folders
+                // before stay known (CopyJob.oursIn), for the day the owner comes back to one of them.
+                edit.remove(CopyJob.FILE).remove(CopyJob.SIZE).remove(CopyJob.LAST);
                 edit.remove(CopyJob.NOTE).remove(CopyJob.MOVED);
             }
             if (name == null || name.isEmpty()) edit.remove(CopyJob.NAME);
@@ -591,7 +611,7 @@ public class MaktubaPlugin extends Plugin {
     @PluginMethod
     public void copyLook(PluginCall call) {
         copying.execute(() -> {
-            CopyJob.look(getContext());
+            CopyJob.look(getContext(), Boolean.TRUE.equals(call.getBoolean("restored", false)));
             call.resolve(copyAnswer(CopyJob.prefs(getContext())));
         });
     }

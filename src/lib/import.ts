@@ -26,7 +26,7 @@ One line per entry, in the order it happened.
 - date: YYYY-MM-DD.
 - way: "gave" if I gave, "received" if I received.
 - kind: "debt", or "amanah" for something kept in trust.
-- amount: digits, with a dot for decimals, no other sign.
+- amount: digits only, with a dot for decimals. No comma, no space, no other sign.
 - currency: three letters, like MAD, EUR, USD.
 - note: optional, short, without a semicolon.
 
@@ -36,11 +36,22 @@ const NOTE_MAX = 500;
 /** More lines than this is not a person's notebook, and the screen would not show them well. */
 export const IMPORT_MAX = 5000;
 
-export type LineProblem = 'columns' | 'name' | 'date' | 'way' | 'kind' | 'currency' | 'amount';
+export type LineProblem =
+    | 'columns'
+    | 'name'
+    | 'date'
+    | 'way'
+    | 'kind'
+    | 'currency'
+    | 'amount'
+    /** Two people in the record have this name: the line does not say which one. */
+    | 'namesake';
 
 export interface ReadLine {
     /** The line's number in the pasted text, from 1. */
     readonly line: number;
+    /** The line as it was pasted. */
+    readonly text: string;
     readonly name: string;
     readonly date: string;
     readonly way: Way;
@@ -84,6 +95,20 @@ function fields(line: string, by: string): string[] {
     return out;
 }
 
+/**
+ * A name or a note as it will be kept: without the signs nobody sees (controls, direction marks,
+ * zero-width spaces). With them, a name could look like one in the record and still be another person,
+ * or turn the rest of a line around. The two joiners that Arabic and Persian writing needs stay.
+ */
+const visible = (text: string): string => text.replace(/(?![\u200c\u200d])[\p{Cc}\p{Cf}]/gu, '');
+
+/**
+ * An amount as the format asks for it: digits, and a dot before the decimals. A comma is never read:
+ * "1,200" is one thousand two hundred for some and one and a fifth for others, and with a currency of
+ * three decimals the amount typed by hand would be taken a thousand times too small.
+ */
+const plainAmount = (typed: string): boolean => /^\d+(\.\d+)?$/.test(latinDigits(typed));
+
 function realDay(date: string): boolean {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
     const d = new Date(`${date}T00:00:00Z`);
@@ -118,10 +143,11 @@ export function readImport(text: string, today: string): ReadText | null {
         if (good.length + bad.length >= IMPORT_MAX) return null;
         const line = i + 1;
         const no = (problem: LineProblem) => bad.push({line, text: raw.slice(0, 200), problem});
-        const [name = '', date = '', way = '', kind = '', amount = '', currency = '', ...rest] = fields(
+        const [first = '', date = '', way = '', kind = '', amount = '', currency = '', ...rest] = fields(
             raw,
             by,
         );
+        const name = visible(first);
         if (!kind || !amount || !currency) no('columns');
         else if (!cleanName(name)) no('name');
         else if (!realDay(date) || date > today || date < '1900-01-01') no('date');
@@ -129,17 +155,22 @@ export function readImport(text: string, today: string): ReadText | null {
         else if (kind.toLowerCase() !== 'debt' && kind.toLowerCase() !== 'amanah') no('kind');
         else if (decimalsOf(currency.toUpperCase()) === null) no('currency');
         else {
-            const money = parseAmount(latinDigits(amount), currency.toUpperCase());
+            const money = plainAmount(amount)
+                ? parseAmount(latinDigits(amount), currency.toUpperCase())
+                : null;
             if (!money) no('amount');
             else
                 good.push({
                     line,
+                    text: raw.slice(0, 200),
                     name: cleanName(name),
                     date,
                     way: way.toLowerCase() as Way,
                     kind: kind.toLowerCase() as Kind,
                     amount: money,
-                    note: rest.join(`${by} `).trim().slice(0, NOTE_MAX),
+                    note: visible(rest.join(`${by} `))
+                        .trim()
+                        .slice(0, NOTE_MAX),
                 });
         }
     }
@@ -161,6 +192,8 @@ export interface ImportPlan {
     readonly people: number;
     /** How many lines are already in the record, from an earlier import of the same text. */
     readonly known: number;
+    /** Lines left out because two people in the record have their name. */
+    readonly bad: readonly BadLine[];
 }
 
 /**
@@ -170,7 +203,14 @@ export interface ImportPlan {
  */
 export async function planImport(record: RecordView, lines: readonly ReadLine[]): Promise<ImportPlan> {
     const byName = new Map<string, Person>();
-    for (const p of record.people.values()) if (!byName.has(fold(p.name))) byName.set(fold(p.name), p);
+    // A name that two people in the record share does not say which of them: such a line is left out,
+    // never given to the first one found.
+    const shared = new Set<string>();
+    for (const p of record.people.values()) {
+        if (byName.has(fold(p.name))) shared.add(fold(p.name));
+        else byName.set(fold(p.name), p);
+    }
+    const bad: BadLine[] = [];
     const written = new Set(record.entries.map((e) => e.id));
     const times = new Map<string, number>();
     const added: Person[] = [];
@@ -179,6 +219,10 @@ export async function planImport(record: RecordView, lines: readonly ReadLine[])
     const withWhom = new Set<string>();
     let known = 0;
     for (const l of lines) {
+        if (shared.has(fold(l.name))) {
+            bad.push({line: l.line, text: l.text, problem: 'namesake'});
+            continue;
+        }
         const {minor, decimals, currency} = l.amount;
         const what = [fold(l.name), l.date, l.way, l.kind, minor, decimals, currency, l.note].join('|');
         const nth = times.get(what) ?? 0;
@@ -207,5 +251,5 @@ export async function planImport(record: RecordView, lines: readonly ReadLine[])
             ...(l.note ? {note: l.note} : {}),
         });
     }
-    return {changes: [...added, ...entries], lines: kept, people: withWhom.size, known};
+    return {changes: [...added, ...entries], lines: kept, people: withWhom.size, known, bad};
 }

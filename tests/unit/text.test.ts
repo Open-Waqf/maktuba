@@ -75,8 +75,14 @@ describe('sentences', () => {
         applyLocale('en');
         expect(say('debt', 1)).toEqual(['Aunt Khadija owes you 1 500 EUR', 'Owes you 1 500 EUR']);
         expect(say('debt', -1)).toEqual(['You owe Aunt Khadija 1 500 EUR', 'You owe 1 500 EUR']);
-        expect(say('amanah', -1)).toEqual(['You keep 1 500 EUR for Aunt Khadija', 'You keep 1 500 EUR']);
-        expect(say('amanah', 1)).toEqual(['Aunt Khadija keeps 1 500 EUR for you', 'Keeps 1 500 EUR for you']);
+        expect(say('amanah', -1)).toEqual([
+            'You are keeping 1 500 EUR for Aunt Khadija',
+            'You keep 1 500 EUR',
+        ]);
+        expect(say('amanah', 1)).toEqual([
+            'Aunt Khadija is keeping 1 500 EUR for you',
+            'Keeps 1 500 EUR for you',
+        ]);
         expect(bare(nothingSentence('debt', 'EUR'))).toBe('No debt between you in EUR');
     });
     it('says it in Arabic, as approved', () => {

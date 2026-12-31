@@ -27,6 +27,7 @@ const PROBLEM: Record<LineProblem, MessageKey> = {
     kind: 'import.bad_kind',
     currency: 'import.bad_currency',
     amount: 'import.bad_amount',
+    namesake: 'import.bad_namesake',
 };
 const COLUMNS: ReadonlyArray<[string, MessageKey]> = [
     ['name', 'import.col_name'],
@@ -37,8 +38,6 @@ const COLUMNS: ReadonlyArray<[string, MessageKey]> = [
     ['currency', 'import.col_currency'],
     ['note', 'import.col_note'],
 ];
-/** The screen shows the first lines; all of them are brought in. */
-const SHOWN = 200;
 
 /**
  * Old records brought in as text: from an AI app that read a notebook, or from a sheet. The text is
@@ -198,6 +197,8 @@ export class ImportPage extends LocalizedElement {
 
     private listScreen({found, plan}: {found: ReadText; plan: ImportPlan}) {
         const count = plan.lines.length;
+        // Every line is shown, however many: nothing is brought in that the owner could not read first.
+        const bad = [...found.bad, ...plan.bad].sort((a, b) => a.line - b.line);
         const day = (d: string) => dayFull(d, getLocale(), 'short');
         return html`${this.head('import.title')}
             <div class="body" tabindex="0" role="group" aria-label=${t('import.title')}>
@@ -205,9 +206,9 @@ export class ImportPage extends LocalizedElement {
                     ${t('import.sum', {entries: count, people: plan.people})}
                 </p>
                 ${
-                    found.bad.length
+                    bad.length
                         ? html`<p class="problem" role="alert" id="import-bad" data-testid="import-bad">
-                              ${t('import.bad', {count: found.bad.length})}
+                              ${t('import.bad', {count: bad.length})}
                           </p>`
                         : nothing
                 }
@@ -219,7 +220,7 @@ export class ImportPage extends LocalizedElement {
                         : nothing
                 }
                 <div class="list">
-                    ${found.bad.slice(0, SHOWN).map(
+                    ${bad.map(
                         (b) =>
                             html`<div class="line bad" data-testid="bad-line">
                                 <span class="main">
@@ -228,7 +229,7 @@ export class ImportPage extends LocalizedElement {
                                 </span>
                             </div>`,
                     )}
-                    ${plan.lines.slice(0, SHOWN).map(
+                    ${plan.lines.map(
                         (l) =>
                             html`<div class="line" data-testid="good-line">
                                 <span class="main">
@@ -243,7 +244,6 @@ export class ImportPage extends LocalizedElement {
                             </div>`,
                     )}
                 </div>
-                ${count > SHOWN ? html`<p class="small">${t('import.more', {count: count - SHOWN})}</p>` : nothing}
                 ${
                     this.failed
                         ? html`<p class="problem" role="alert" data-testid="failed">${t('notes.failed')}</p>`

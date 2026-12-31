@@ -97,8 +97,8 @@ test('they forgive me: a note, which can be cancelled', async ({page}) => {
     await openPerson(page, 'Samir');
     await expect(page.getByTestId('forgive')).toHaveCount(0);
     await page.getByTestId('forgiven').click();
-    await expect(page.getByRole('heading')).toHaveText(/Samir.* forgives you a debt/);
-    expect(await read(page, 'only-if')).toBe('Write this only if Samir said it to you.');
+    await expect(page.getByRole('heading')).toHaveText(/Debt forgiven by .?Samir/);
+    expect(await read(page, 'only-if')).toBe('Write this only if Samir told you.');
     for (const id of ['verse', 'final', 'more-time']) await expect(page.getByTestId(id)).toHaveCount(0);
     await page.getByTestId('forgive-part').click();
     await page.getByTestId('amount').fill('200');
@@ -249,8 +249,8 @@ test('in Arabic, as approved @rtl-only', async ({page}) => {
     await write(page, 'سمير', {amount: '3000', currency: 'MAD'});
     await write(page, 'سمير', {way: 'received', amount: '500', currency: 'EUR', purpose: 'same'});
     await openPerson(page, 'سمير');
-    expect(await read(page, 'forgive')).toBe('تنازل…');
-    expect(await read(page, 'forgiven')).toBe('تنازل لي…');
+    expect(await read(page, 'forgive')).toBe('تنازُل…');
+    expect(await read(page, 'forgiven')).toBe('تنازُل لي…');
     await page.getByTestId('forgive').click();
     await expect(page.getByRole('heading')).toHaveText('التنازل عن الدَّين');
     // The whole verse, as published by quran.com (Uthmani text).
@@ -259,7 +259,7 @@ test('in Arabic, as approved @rtl-only', async ({page}) => {
     );
     await page.getByTestId('forgive-save').click();
     await page.getByTestId('forgiven').click();
-    expect(bare(await page.getByRole('heading').innerText())).toBe('تنازل سمير لك');
+    expect(bare(await page.getByRole('heading').innerText())).toBe('تنازُل من سمير عن دَين');
     expect(await read(page, 'only-if')).toBe('يُسجَّل بعد التأكّد من تنازل سمير عن الدَّين.');
 });
 

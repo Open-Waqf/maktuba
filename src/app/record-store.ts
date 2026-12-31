@@ -22,6 +22,7 @@ import {
     type Head,
     keyFor,
     makeSecret,
+    type Opened,
     type Problem,
     peek,
     seal,
@@ -257,7 +258,11 @@ async function write(adding: (written: readonly Change[]) => readonly Change[]):
     const key = await keyFor(secret, local.record);
     const blocks = [...now.blocks, ...(await seal(key, local.record, now.blocks, added, at))];
     const head = {record: local.record, phone: local.phone, created: now.head?.created ?? at, written: at};
-    await disk.writeRecord(local.record + EXT, toBase64(await encode(head, blocks, key)));
+    await disk.writeRecord(
+        local.record + EXT,
+        toBase64(await encode(head, blocks, key)),
+        local.restored === true,
+    );
     // Only now is it true.
     now.head = {...head, blocks: blocks.length};
     now.blocks = blocks;
@@ -290,7 +295,8 @@ const told = (state: CopyState | null): CopyState | null => {
 export const copyState = async (): Promise<CopyState | null> => seen(await copies.state());
 
 /** Looks into the folder of the copy: does another phone continue this record? */
-export const lookAtFolder = async (): Promise<CopyState | null> => seen(await copies.look());
+export const lookAtFolder = async (): Promise<CopyState | null> =>
+    seen(await copies.look(await cameFromACopy().catch(() => false)));
 
 /** The day this phone's record was last written. */
 export async function writtenDay(): Promise<string | null> {
@@ -329,11 +335,24 @@ export async function sendRecord(): Promise<boolean> {
     return name ? copies.send(name) : false;
 }
 
-/** The key to show and print. Null when there is none and none can be made. */
-export const shownKey = (): Promise<Uint8Array | null> =>
+/**
+ * The key to show and print. Null when there is none and none can be made, or when the owner did not
+ * pass the phone's question.
+ *
+ * The phone asks for the fingerprint or the screen lock again, under `title`, each time: the record
+ * being open is not enough. Whoever holds the open phone for a minute could read the entries, but with
+ * a photo of the key they could open every copy of the record, for good. A phone with no screen lock
+ * has nothing to ask. A phone that can no longer open its locked key ("lost") still shows the key it
+ * holds: that is when the owner needs it most.
+ */
+export const shownKey = (title: string): Promise<Uint8Array | null> =>
     inTurn(async () => {
         try {
-            return (await ownKey(await opened())).secret;
+            const now = await opened();
+            const {secret} = await ownKey(now);
+            const locked = now.local?.locked;
+            if (locked && (await vault.open(locked, title)) === 'cancelled') return null;
+            return secret;
         } catch {
             return null;
         }
@@ -503,27 +522,45 @@ export const restore = (typed: string, title: string): Promise<NotRestored | {da
         let file = picked ?? back;
         let found = await open(file);
         const other = picked && back ? await open(back) : null;
-        // A chosen copy and a record that came back with the phone, both opened by this key and of the
-        // same record: the longer one is taken, and only when it holds the other one whole, block for
-        // block. Anything else (a record that is not whole, two lines of one record) is never written over.
-        if (
-            other &&
-            typeof other !== 'string' &&
+        // Whole, and every block opens: only such a file is brought back. A block whose bytes were
+        // changed would hide a loss, and the seal alone does not see it.
+        const sound = (o: Opened | Problem | null): o is Opened =>
+            o !== null && typeof o !== 'string' && o.whole && !o.damaged;
+        const cameBack = back ? peek(back) : null;
+        // The record that came back with the phone cannot be read, and a whole copy of it was chosen:
+        // that record is moved out of the way, never deleted, and the copy takes its place.
+        let aside = false;
+        if (found === 'unreadable' && sound(other)) {
+            // The key does not open the file that was chosen, and opens the record that came back with
+            // the phone: that is the record of this key.
+            file = back;
+            found = other;
+        } else if (
+            other !== null &&
             found &&
             typeof found !== 'string' &&
-            found.head.record === other.head.record
+            cameBack &&
+            typeof cameBack !== 'string' &&
+            cameBack.head.record === found.head.record
         ) {
-            if (!other.whole || !found.whole) return 'damaged';
-            const [short, long] = found.blocks.length < other.blocks.length ? [found, other] : [other, found];
-            if (!short.blocks.every((b, i) => same(b, long.blocks[i] as Uint8Array))) return 'damaged';
-            if (long === other) {
-                file = back;
-                found = other;
-            }
+            // A chosen copy and a record that came back with the phone, of the same record.
+            if (!sound(found)) return 'damaged';
+            if (other === 'newer') return other;
+            if (sound(other)) {
+                // Both whole: the longer one is taken, and only when it holds the other one, block for
+                // block. Two lines of one record are never written over each other.
+                const [short, long] =
+                    found.blocks.length < other.blocks.length ? [found, other] : [other, found];
+                if (!short.blocks.every((b, i) => same(b, long.blocks[i] as Uint8Array))) return 'damaged';
+                if (long === other) {
+                    file = back;
+                    found = other;
+                }
+            } else aside = true;
         }
         if (!file || found === null || found === 'unreadable') return 'other';
         if (found === 'newer') return found;
-        if (!found.whole) return 'damaged';
+        if (!sound(found)) return 'damaged';
         const {record, written} = found.head;
         const local: Local = {
             phone: crypto.randomUUID(),
@@ -539,7 +576,8 @@ export const restore = (typed: string, title: string): Promise<NotRestored | {da
                 // The key first: a record on the disk without its key cannot be opened. It is marked
                 // until the record is there too, so a restore stopped half way leaves nothing behind.
                 await disk.writeLocal(JSON.stringify({...local, restoring: true} satisfies Local));
-                await disk.writeRecord(record + EXT, toBase64(file));
+                if (aside) await disk.setAside(record + EXT);
+                await disk.writeRecord(record + EXT, toBase64(file), true);
                 await disk.writeLocal(JSON.stringify(local));
             }
         } catch {

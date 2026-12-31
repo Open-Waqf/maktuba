@@ -110,8 +110,8 @@ public class CopyJob extends JobService {
                         file = FolderCopy.freeName(names, record, prefs.getBoolean(RESTORED, false));
                         // Kept before the first write: a copy written and then forgotten would look
                         // like someone else's the next time.
-                        Set<String> ours = ours(prefs);
-                        ours.add(file);
+                        Set<String> ours = new HashSet<>(prefs.getStringSet(OURS, new HashSet<>()));
+                        ours.add(inFolder(tree, file));
                         prefs
                             .edit()
                             .putString(FILE, file)
@@ -137,12 +137,26 @@ public class CopyJob extends JobService {
         return result;
     }
 
-    /** The names this app gave its copy in the folder. */
-    private static Set<String> ours(SharedPreferences prefs) {
-        Set<String> ours = new HashSet<>(prefs.getStringSet(OURS, new HashSet<>()));
-        String file = prefs.getString(FILE, null);
+    /** How a name this app wrote is remembered: with its folder, so it is known again on a return. */
+    static String inFolder(String tree, String file) {
+        return tree + "\n" + file;
+    }
+
+    /**
+     * The names this app gave its copy in this folder, at any time. They are kept when the owner
+     * changes the folder: on a return, the phone must know its own copies, or it would take them for
+     * another phone's and stop itself.
+     */
+    static Set<String> oursIn(Set<String> kept, String tree, String file) {
+        Set<String> ours = new HashSet<>();
+        String here = tree + "\n";
+        for (String one : kept) if (one.startsWith(here)) ours.add(one.substring(here.length()));
         if (file != null) ours.add(file);
         return ours;
+    }
+
+    private static Set<String> ours(SharedPreferences prefs) {
+        return oursIn(prefs.getStringSet(OURS, new HashSet<>()), prefs.getString(TREE, ""), prefs.getString(FILE, null));
     }
 
     private static boolean movedOn(SharedPreferences prefs, List<String> names, String record) {
@@ -153,8 +167,10 @@ public class CopyJob extends JobService {
      * Looks into the folder, without writing: does another phone continue this record? Remembered until
      * the next look. A folder that does not answer changes nothing.
      */
-    static synchronized void look(Context context) {
+    static synchronized void look(Context context, boolean restored) {
         SharedPreferences prefs = prefs(context);
+        // Known before the folder is read: a record that came from a copy is not stopped by that copy.
+        if (restored) prefs.edit().putBoolean(RESTORED, true).commit();
         String tree = prefs.getString(TREE, null);
         String record = prefs.getString(RECORD, null);
         if (tree == null || record == null) return;
@@ -171,8 +187,10 @@ public class CopyJob extends JobService {
      * A new record file was just written: its copy is owed. Remembered at once, with the job planned,
      * so the copy follows even if the app is killed before it asks for it.
      */
-    static void owed(Context context, String record) {
+    static void owed(Context context, String record, boolean restored) {
         SharedPreferences prefs = prefs(context);
+        // Also without a folder yet: the mark must be there when one is chosen.
+        if (restored) prefs.edit().putBoolean(RESTORED, true).commit();
         if (prefs.getString(TREE, null) == null) return;
         prefs.edit().putString(RECORD, record).putBoolean(PENDING, true).commit();
         plan(context);

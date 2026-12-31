@@ -25,6 +25,7 @@ const METHODS: Record<string, string[]> = {
         'print',
         'recordOpen',
         'recordWrite',
+        'recordAside',
         'localWrite',
         'keyState',
         'keyLock',
@@ -80,6 +81,12 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                             files: record ? [record.name] : [],
                             data: record?.data ?? null,
                         };
+                    }
+                    if (method === 'recordAside') {
+                        const there = localStorage.getItem('maktuba.record');
+                        if (there) localStorage.setItem('maktuba.record.damaged', there);
+                        localStorage.removeItem('maktuba.record');
+                        return {};
                     }
                     if (method === 'localWrite') {
                         if (kill === 'before the key') await dead();

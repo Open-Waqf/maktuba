@@ -49,7 +49,7 @@ describe('the page to sign', () => {
                 move('Samir', 'gave', '2000 MAD'),
             ]),
         ).toEqual([
-            ['What I owe', 'Karim, neighbour, +212 6 61. By 30 June 2027. | 1 500 EUR'],
+            ['What I owe', 'Karim, neighbour, +212 6 61. Due by 30 June 2027. | 1 500 EUR'],
             ['What I keep for others (amanah)', 'Khadija, my aunt. For her son Hamza. | 20 000 MAD'],
             ['What I am owed', 'Samir (may not be paid back). after the harvest. | 300 EUR + 2 000 MAD'],
         ]);
@@ -187,7 +187,7 @@ describe('what the family must find, on the page', () => {
             [
                 'What I have not fulfilled yet',
                 'Fasting: 12 days of Ramadan 2019',
-                'A scholar should be asked what the family must do about these.',
+                'Ask a scholar what the family must do about these.',
             ],
         ]);
         expect(family([])).toEqual([]);

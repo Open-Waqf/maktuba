@@ -27,6 +27,7 @@ describe('reading a pasted text', () => {
         expect(good).toEqual([
             {
                 line: 3,
+                text: IMPORT_EXAMPLE,
                 name: 'Karim',
                 date: '2024-03-12',
                 way: 'gave',
@@ -118,6 +119,37 @@ describe('reading a pasted text', () => {
         expect(good.map((l) => [l.line, l.name])).toEqual([[15, 'Samir']]);
     });
 
+    it('never reads a comma in an amount, whatever the currency', () => {
+        // With three decimals, "1,200" would be taken as 1.200: a thousand times too small.
+        const {good, bad} = read(
+            'Ali;2024-01-05;gave;debt;1,200;KWD',
+            'Ali;2024-01-05;gave;debt;1,5;MAD',
+            'Ali;2024-01-05;gave;debt;1 200;MAD',
+            'Ali;2024-01-05;gave;debt;1.200;KWD',
+            'Ali;2024-01-05;gave;debt;1200;KWD',
+        );
+        expect(bad.map((b) => [b.line, b.problem])).toEqual([
+            [3, 'amount'],
+            [4, 'amount'],
+            [5, 'amount'],
+        ]);
+        expect(good.map((l) => l.amount.minor)).toEqual([1200, 1200000]);
+    });
+
+    it('takes the signs nobody sees out of names and notes', () => {
+        const {good} = read(
+            'Karim\u200b;2024-03-12;gave;debt;5;MAD;car\u202e',
+            '\u2067Karim\u2069;2024-03-13;gave;debt;6;MAD',
+            'مي\u200cخواهم;2024-03-14;gave;debt;7;MAD',
+        );
+        expect(good.map((l) => [l.name, l.note])).toEqual([
+            ['Karim', 'car'],
+            ['Karim', ''],
+            // The joiner that Persian writing needs stays.
+            ['مي\u200cخواهم', ''],
+        ]);
+    });
+
     it('reads Arabic names and Arabic digits in the amount', () => {
         const {good, bad} = read('كريم العلمي;2024-03-12;gave;debt;١٢٠٠;MAD;سيارة');
         expect(bad).toEqual([]);
@@ -159,10 +191,32 @@ describe('what a text would add to the record', () => {
         expect(plan.people).toBe(1);
     });
 
+    it('leaves out a line whose name two people in the record share', async () => {
+        const record = view([
+            {type: 'person', id: 'k1', name: 'Karim'},
+            {type: 'person', id: 'k2', name: 'karim'},
+            {type: 'person', id: 's', name: 'Samir'},
+        ]);
+        const plan = await planImport(
+            record,
+            read(
+                'Karim;2024-03-12;gave;debt;5;MAD',
+                'Samir;2024-03-13;gave;debt;6;MAD',
+                'KARIM;2024-03-14;gave;debt;7;MAD',
+            ).good,
+        );
+        expect(plan.bad).toEqual([
+            {line: 3, text: 'Karim;2024-03-12;gave;debt;5;MAD', problem: 'namesake'},
+            {line: 5, text: 'KARIM;2024-03-14;gave;debt;7;MAD', problem: 'namesake'},
+        ]);
+        expect(moves(plan.changes).map((m) => m.person)).toEqual(['s']);
+        expect(plan).toMatchObject({people: 1, known: 0});
+    });
+
     it('the same text twice adds nothing the second time', async () => {
         const first = await planImport(view([]), read(...lines).good);
         const again = await planImport(view(first.changes), read(...lines).good);
-        expect(again).toMatchObject({changes: [], lines: [], people: 0, known: 2});
+        expect(again).toMatchObject({changes: [], lines: [], people: 0, known: 2, bad: []});
         // One more line in the text: only that one comes in.
         const more = await planImport(
             view(first.changes),

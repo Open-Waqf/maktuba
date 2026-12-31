@@ -30,10 +30,10 @@ test('a name opens the person: balances in words, then the history', async ({pag
     await openPerson(page, 'Youssef');
     await expect(page.getByTestId('person-name')).toHaveText('Youssef');
     expect(await read(page, 'person-open')).toBe(
-        'You keep 400 USD for Youssef Youssef owes you 300 EUR and 2 000 MAD',
+        'You are keeping 400 USD for Youssef Youssef owes you 300 EUR and 2 000 MAD',
     );
     expect(await plain(page)).toEqual([
-        'Received to keep 400 USD',
+        'Left with me 400 USD',
         'Lent 2 000 MAD',
         'Repayment received 200 EUR',
         'Lent 500 EUR',

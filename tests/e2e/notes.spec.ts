@@ -22,13 +22,13 @@ test('how we agreed: written, shown, changed, removed', async ({page}) => {
     await page.getByTestId('text').fill('  After the harvest,\nor before ');
     await page.getByTestId('by').fill('2099-06-30');
     await page.getByTestId('form-save').click();
-    expect(await read(page, 'agreed')).toBe('How we agreed After the harvest, or before By 30 June 2099');
+    expect(await read(page, 'agreed')).toBe('How we agreed After the harvest, or before Due by 30 June 2099');
     await page.reload();
     await openPerson(page, 'Youssef');
     await page.getByTestId('agreed').click();
     await page.getByTestId('text').fill('');
     await page.getByTestId('form-save').click();
-    expect(await read(page, 'agreed')).toBe('How we agreed By 30 June 2099');
+    expect(await read(page, 'agreed')).toBe('How we agreed Due by 30 June 2099');
     await page.getByTestId('agreed').click();
     await page.getByTestId('by').fill('');
     await page.getByTestId('form-save').click();

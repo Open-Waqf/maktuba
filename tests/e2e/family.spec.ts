@@ -41,7 +41,7 @@ test('the tab explains itself, then keeps what is written for the family', async
         /^WHO TO CALL FIRST ?Youssef ?My brother · 06 12 34 56 78/i,
     );
     await expect(page.getByTestId('part-dues')).toContainText(
-        'A scholar should be asked what the family must do about these.',
+        'Ask a scholar what the family must do about these.',
     );
     await expect(page.getByTestId('call-note')).toHaveAttribute('href', 'tel:0612345678');
     await expectAccessible(page);
@@ -91,7 +91,7 @@ test('a full card number is refused where the money is, and nothing is written',
     await page.getByTestId('title').fill('Card');
     await page.getByTestId('text').fill('4539 1488 0343 6467');
     await expect(page.getByTestId('note-secret')).toHaveText(
-        'Never a password or a full card number. The last four digits are enough.',
+        'Never write a password or a full card number. The last four digits are enough.',
     );
     await expect(page.getByTestId('note-save')).toBeDisabled();
     await expectAccessible(page);
@@ -141,7 +141,9 @@ test('the whole record goes on one page, in English and in Arabic', async ({page
     const text = bare(await page.getByTestId('page').innerText());
     expect(text).toContain('Karim');
     expect(text).toMatch(/Who to call first\s*Youssef, My brother, 06 12 34 56 78/i);
-    expect(text).toMatch(/What I have not fulfilled yet\s*Fasting: 12 days\s*A scholar should be asked/i);
+    expect(text).toMatch(
+        /What I have not fulfilled yet\s*Fasting: 12 days\s*Ask a scholar what the family must do/i,
+    );
     expect(text.toLowerCase()).not.toContain('where the papers are');
     await expectAccessible(page);
     await pressBack(page);
