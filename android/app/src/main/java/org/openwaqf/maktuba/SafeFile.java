@@ -43,6 +43,15 @@ final class SafeFile {
         }
     }
 
+    /**
+     * The same, for a file that only ever grows, such as the record. Fewer bytes than what is there
+     * means the caller did not see the file that is there: it is left as it is.
+     */
+    static void grow(File target, byte[] bytes) throws IOException {
+        if (target.isFile() && bytes.length < target.length()) throw new IOException("Shorter than what is there");
+        write(target, bytes);
+    }
+
     /** The whole file, or null when there is none. A leftover "<name>.new" is never read. */
     static byte[] read(File file) throws IOException {
         return file.isFile() ? Files.readAllBytes(file.toPath()) : null;

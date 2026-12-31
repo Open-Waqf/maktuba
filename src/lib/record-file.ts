@@ -7,11 +7,17 @@
 // Readable without the key: the head (format, record id, phone id, two dates, number of changes) and
 // the size of each change. Never a name or an amount.
 //
-// Every change is encrypted on its own (AES-256-GCM), tied to its record and to its place: a block
-// moved, or taken from another record, does not open. The seal ties the head to the key, so a file
-// cut short is seen. One damaged block does not hide the others, and no block is ever dropped.
+// Every change is encrypted on its own (AES-256-GCM), tied to its record, to its place and to the
+// change before it: a block moved, taken from another record, or taken from another line of the same
+// record (two phones that both went on from one copy) does not open. The seal ties the head and the
+// last change to the key, so a file cut short, or with its last change swapped, is seen. A damaged
+// block hides itself, and the one after it when its last 16 bytes are hit; no block is ever dropped.
 //
-// The key that encrypts is made from the owner's key (128 bits) and the record id, with HKDF.
+// The key that encrypts is made from the owner's key (128 bits) and the record id, with HKDF-SHA-256
+// (salt: the record id, info: "maktuba record 1"). All lengths are big-endian. What is authenticated
+// with each block: "maktuba 1 block <record id> <place> " then the tag (last 16 bytes) of the block
+// before, or 16 zero bytes for the first. With the seal: "maktuba 1 seal ", the bytes of the file up
+// to the end of the head, then the tag of the last block, or 16 zero bytes when there is none.
 import type {Change} from './record';
 
 export const FORMAT = 1;
@@ -74,8 +80,13 @@ export async function keyFor(secret: Uint8Array<ArrayBuffer>, record: string): P
     );
 }
 
-const blockData = (record: string, place: number) => text.encode(`maktuba 1 block ${record} ${place}`);
-const sealData = (start: Uint8Array) => join([text.encode('maktuba 1 seal '), start]);
+/** The tag of a block: its last bytes. Zeros stand for "no block before". */
+const tagOf = (block: Uint8Array | undefined): Uint8Array =>
+    block && block.length >= NONCE + TAG ? block.subarray(block.length - TAG) : new Uint8Array(TAG);
+const blockData = (record: string, place: number, before: Uint8Array | undefined) =>
+    join([text.encode(`maktuba 1 block ${record} ${place} `), tagOf(before)]);
+const sealData = (start: Uint8Array, last: Uint8Array | undefined) =>
+    join([text.encode('maktuba 1 seal '), start, tagOf(last)]);
 
 function join(parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
     const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -113,17 +124,22 @@ async function unlock(key: CryptoKey, block: Uint8Array, with_: Uint8Array<Array
     }
 }
 
-/** New changes as blocks. `first` is the place of the first one: the number of blocks already there. */
-export function seal(
+/** New changes as blocks, each tied to the one before. `before` is every block already in the record. */
+export async function seal(
     key: CryptoKey,
     record: string,
-    first: number,
+    before: readonly Uint8Array[],
     changes: readonly Change[],
     at: string,
 ): Promise<Uint8Array[]> {
-    return Promise.all(
-        changes.map((c, i) => lock(key, text.encode(JSON.stringify({at, c})), blockData(record, first + i))),
-    );
+    const blocks: Uint8Array[] = [];
+    let last = before.at(-1);
+    for (const c of changes) {
+        const place = before.length + blocks.length;
+        last = await lock(key, text.encode(JSON.stringify({at, c})), blockData(record, place, last));
+        blocks.push(last);
+    }
+    return blocks;
 }
 
 function startOf(head: Head): Uint8Array<ArrayBuffer> {
@@ -150,7 +166,7 @@ export async function encode(
         new DataView(size.buffer).setUint32(0, b.length);
         parts.push(size, b);
     }
-    parts.push(await lock(key, new Uint8Array(0), sealData(start)));
+    parts.push(await lock(key, new Uint8Array(0), sealData(start, blocks.at(-1))));
     return join(parts);
 }
 
@@ -206,10 +222,10 @@ export async function decode(file: Uint8Array, secret: Uint8Array<ArrayBuffer>):
         at += 4 + size;
     }
     const inPlace = blocks.length === head.blocks && rest.length - at === NONCE + TAG;
-    const sealed = inPlace && (await unlock(key, rest.subarray(at), sealData(start))) !== null;
+    const sealed = inPlace && (await unlock(key, rest.subarray(at), sealData(start, blocks.at(-1)))) !== null;
 
     const read = await Promise.all(
-        blocks.map((b, i) => unlock(key, b, blockData(head.record, i)).then(changeIn)),
+        blocks.map((b, i) => unlock(key, b, blockData(head.record, i, blocks[i - 1])).then(changeIn)),
     );
     const changes = read.filter((c) => c !== null);
     // Nothing opens and the seal does not either: this is not the key of this file.

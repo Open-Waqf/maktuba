@@ -36,6 +36,7 @@ const METHODS: Record<string, string[]> = {
         'copyNow',
         'copyLook',
         'recordPick',
+        'shield',
         'recordSend',
     ],
 };
@@ -92,6 +93,10 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                         if (kill === 'while writing')
                             localStorage.setItem('maktuba.record.new', String(options.data).slice(0, 40));
                         if (kill === 'while writing') await dead();
+                        // Like the phone: a record only grows, and is never replaced by a shorter one.
+                        const there = JSON.parse(localStorage.getItem('maktuba.record') ?? 'null');
+                        if (there?.name === options.name && String(options.data).length < there.data.length)
+                            throw new Error('The record was not written');
                         localStorage.setItem('maktuba.record', JSON.stringify(options));
                         if (kill === 'after the record') await dead();
                         return {};

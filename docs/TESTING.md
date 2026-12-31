@@ -177,3 +177,18 @@ in a full run. Touch the sensor when it asks. The flows wait one minute for it.
   shows the time too.
 - Not tested on the phone: the photo of the key during a restore, the old phone that only shows the record (it needs
   two phones), Android's backup bringing the record back with this build, the time now shown on the screen.
+
+## After the review of the record file (31 December 2026)
+
+A second reader went through the format, the key and the restore. Each thing fixed has a test:
+
+- Two phones that went on from one copy cannot be mixed: `tests/unit/record-file.test.ts`.
+- A restore stopped between the key and the record leaves an empty app; a damaged record that came back is never
+  replaced by a chosen copy: `tests/e2e/restore.spec.ts`.
+- A key file that makes no sense shows the problem and nothing is written over: `tests/e2e/record-file.spec.ts`.
+- No picture of the screen while the key is on it; a key typed with no record to open is not called checked:
+  `tests/e2e/key.spec.ts`.
+- A record is never replaced by a shorter one: `SafeFileTest.java`. The numbers of the copies and the phone that
+  stops: `FolderCopyTest.java`.
+- Not tested: all of this on a phone. The format changed, so the records and copies written by earlier test builds no
+  longer open ("could not be read", and they are not written over).

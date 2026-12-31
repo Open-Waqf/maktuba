@@ -438,6 +438,49 @@ for (const theme of ['light', 'dark'] as const) {
     });
 }
 
+test('no picture of the screen can be taken while the key is on it', async ({page}) => {
+    await fakeAndroid(page);
+    await openApp(page);
+    await write(page, 'Karim', {amount: '5'});
+    const shields = async () =>
+        (await nativeCalls(page, 'Maktuba')).filter((c) => c.method === 'shield').map((c) => c.options.on);
+    expect(await shields()).toEqual([]);
+    await page.getByTestId('check-key').click();
+    await expect(page.getByTestId('key-digits')).toBeVisible();
+    expect(await shields()).toEqual([true]);
+    await page.getByTestId('key-type').click();
+    expect(await shields()).toEqual([true]);
+    await pressBack(page);
+    await pressBack(page);
+    await expect(page.getByTestId('add')).toBeVisible();
+    expect(await shields()).toEqual([true, false]);
+});
+
+test('a key typed when there is no record to open is taken, but not called checked', async ({page}) => {
+    await fakeAndroid(page);
+    await openApp(page);
+    // The phone lost what it kept, no spare is left, and nothing was ever written.
+    await set(
+        page,
+        'maktuba.local',
+        JSON.stringify({
+            phone: '22222222-2222-4222-8222-222222222222',
+            record: '11111111-1111-4111-8111-111111111111',
+            locked: {data: 'x', iv: 'fake'},
+            checked: '2026-01-01',
+        }),
+    );
+    await set(page, 'fake.prompt', 'lost');
+    await page.goto('/');
+    await expect(page.getByTestId('lock-lost')).toBeVisible();
+    await set(page, 'fake.prompt', null);
+    await page.getByTestId('key-typed').fill(digitsOf(makeSecret()));
+    await page.getByTestId('unlock').click();
+    await expect(page.getByTestId('home-empty')).toBeVisible();
+    // Nothing proved that this is the key on the printed sheet.
+    expect((await local(page)).checked).toBeUndefined();
+});
+
 test('a photo of the printed key checks it, and any other photo changes nothing', async ({page}) => {
     await fakeAndroid(page);
     await openApp(page);

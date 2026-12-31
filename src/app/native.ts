@@ -63,7 +63,8 @@ interface MaktubaPlugin {
     copyState(): Promise<Partial<CopyAnswer>>;
     copyMark(options: {asked?: boolean; noted?: boolean}): Promise<Partial<CopyAnswer>>;
     copyFolder(): Promise<Partial<CopyAnswer>>;
-    copyNow(options: {name: string}): Promise<Partial<CopyAnswer>>;
+    copyNow(options: {name: string; restored: boolean}): Promise<Partial<CopyAnswer>>;
+    shield(options: {on: boolean}): Promise<void>;
     copyLook(): Promise<Partial<CopyAnswer>>;
     recordPick(): Promise<{data: string}>;
     recordSend(options: {name: string}): Promise<void>;
@@ -265,10 +266,13 @@ export const copies = {
         if (!isNative()) return NO_COPY;
         return Maktuba.copyMark(what).then(copyOf, () => NO_COPY);
     },
-    /** Writes the copy of this record file now. Answers when it is over, with what to show. */
-    async now(name: string): Promise<CopyState | null> {
+    /**
+     * Writes the copy of this record file now. Answers when it is over, with what to show. `restored`:
+     * the record came from a copy, so the copies already in the folder are the ones it came from.
+     */
+    async now(name: string, restored: boolean): Promise<CopyState | null> {
         if (!isNative()) return NO_COPY;
-        return Maktuba.copyNow({name}).then(copyOf, () => copies.state());
+        return Maktuba.copyNow({name, restored}).then(copyOf, () => copies.state());
     },
     /** Looks into the folder: does another phone continue this record? */
     async look(): Promise<CopyState | null> {
@@ -282,6 +286,14 @@ export const copies = {
         return worked(Maktuba.recordSend({name}));
     },
 };
+
+/**
+ * While the key is on the screen, Android may not take a picture of it: no screenshot, no screen
+ * sharing. (The picture in the list of recent apps is hidden at all times.)
+ */
+export function shield(on: boolean): void {
+    if (isNative()) void Maktuba.shield({on}).catch(() => {});
+}
 
 /**
  * Opens Android's file screen for the owner to choose a copy of a record, and gives its content in

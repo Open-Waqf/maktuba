@@ -115,7 +115,7 @@ export async function putRecord(page: Page, changes: readonly Change[]) {
     const secret = makeSecret();
     const key = await keyFor(secret, id);
     const at = new Date().toISOString();
-    const blocks = await seal(key, id, 0, changes, at);
+    const blocks = await seal(key, id, [], changes, at);
     const file = await encode({record: id, phone: SAMPLE_PHONE, created: at, written: at}, blocks, key);
     const local = JSON.stringify({phone: SAMPLE_PHONE, record: id, secret: toBase64(secret)});
     const record = JSON.stringify({name: `${id}.mkt`, data: toBase64(file)});

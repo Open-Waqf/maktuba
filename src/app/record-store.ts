@@ -39,6 +39,10 @@ interface Local {
     readonly locked?: Locked;
     /** The day the owner proved to have the printed key. */
     readonly checked?: string;
+    /** The record came from a copy or a backup: it was not started on this phone. */
+    readonly restored?: true;
+    /** A restore wrote this key and has not written its record yet. Without the record, it counts for nothing. */
+    readonly restoring?: true;
 }
 
 /** What is wrong with the record on this phone, for the owner to know. */
@@ -85,7 +89,7 @@ let opening: Promise<State> | null = null;
 function localIn(text: string | null): Local | null {
     try {
         const found = JSON.parse(text ?? 'null') as Partial<Local> | null;
-        const {phone, record, secret, locked, checked} = found ?? {};
+        const {phone, record, secret, locked, checked, restored, restoring} = found ?? {};
         const blob = locked?.data && locked.iv ? {data: locked.data, iv: locked.iv} : undefined;
         if (!phone || !record || !(secret || blob)) return null;
         return {
@@ -94,6 +98,8 @@ function localIn(text: string | null): Local | null {
             ...(secret && {secret}),
             ...(blob && {locked: blob}),
             ...(checked && {checked}),
+            ...(restored === true && {restored}),
+            ...(restoring === true && {restoring}),
         };
     } catch {
         return null;
@@ -119,6 +125,16 @@ async function read(): Promise<State> {
 
     state.found = await disk.open();
     state.local = localIn(state.found.local);
+    if (state.local?.restoring) {
+        const {restoring: _, ...rest} = state.local;
+        if (state.found.files.includes(rest.record + EXT)) state.local = rest;
+        else {
+            // A restore was stopped between the key and the record. That key belongs to a record that is
+            // not here: writing with it would start a second record under the same id. It is dropped.
+            state.local = null;
+            state.found = {...state.found, local: null};
+        }
+    }
     if (!state.local) {
         // A record with no key on this phone: it came back from a backup, and waits for the owner's key.
         if (state.found.files.some((f) => f.endsWith(EXT))) state.health = UNREADABLE;
@@ -145,6 +161,9 @@ async function fill(state: State, secret: Uint8Array<ArrayBuffer>): Promise<bool
     if (names.length) {
         const data = !mine ? null : names.length === 1 ? found.data : (await disk.open(mine)).data;
         opened = data ? await decode(fromBase64(data), secret) : 'unreadable';
+        // A file that says it is another record than its name is not this phone's record.
+        if (opened && typeof opened !== 'string' && opened.head.record !== local?.record)
+            opened = 'unreadable';
     }
     state.secret = secret;
     state.health = FINE;
@@ -161,7 +180,20 @@ async function fill(state: State, secret: Uint8Array<ArrayBuffer>): Promise<bool
 }
 
 async function opened(): Promise<State> {
-    opening ??= read();
+    // A disk that does not answer, or a key file that makes no sense: nothing is shown and nothing is written.
+    opening ??= read().catch(
+        (): State => ({
+            gate: 'open',
+            found: {local: null, files: [], data: null},
+            local: null,
+            secret: null,
+            head: null,
+            blocks: [],
+            changes: [],
+            health: UNREADABLE,
+            writable: false,
+        }),
+    );
     return opening;
 }
 
@@ -223,7 +255,7 @@ async function write(adding: (written: readonly Change[]) => readonly Change[]):
     const {local, secret} = await ownKey(now);
     const at = new Date().toISOString();
     const key = await keyFor(secret, local.record);
-    const blocks = [...now.blocks, ...(await seal(key, local.record, now.blocks.length, added, at))];
+    const blocks = [...now.blocks, ...(await seal(key, local.record, now.blocks, added, at))];
     const head = {record: local.record, phone: local.phone, created: now.head?.created ?? at, written: at};
     await disk.writeRecord(local.record + EXT, toBase64(await encode(head, blocks, key)));
     // Only now is it true.
@@ -272,11 +304,14 @@ async function recordName(): Promise<string | null> {
     return local && head ? local.record + EXT : null;
 }
 
+/** The record was not started on this phone: it came from a copy or a backup. */
+const cameFromACopy = async (): Promise<boolean> => (await opened()).local?.restored === true;
+
 /** Writes the copy of the record into the chosen folder. Never throws: the screens show what happened. */
 export async function copyOut(): Promise<CopyState | null> {
     const name = await recordName().catch(() => null);
     const state = await copies.state();
-    return name && state?.folder ? told(await copies.now(name)) : state;
+    return name && state?.folder ? told(await copies.now(name, await cameFromACopy())) : state;
 }
 
 /** The owner chooses the folder of the copy, and the first copy is written there. */
@@ -380,9 +415,15 @@ export const unlockWith = (typed: string, title: string): Promise<Typed | 'open'
         const trial = {...now};
         if (!(await fill(trial, got))) return 'other';
         Object.assign(now, trial);
-        // Typing it right is a check of the printed key.
-        const {phone, record} = now.local;
-        const local: Local = {phone, record, secret: toBase64(got), checked: today()};
+        // Typing it right is a check of the printed key. With no record to open, nothing proved it right.
+        const {phone, record, restored} = now.local;
+        const local: Local = {
+            phone,
+            record,
+            secret: toBase64(got),
+            ...(now.head && {checked: today()}),
+            ...(restored && {restored}),
+        };
         await keep(now, local).catch(() => {});
         now.gate = 'open';
         if (await vault.secure()) {
@@ -461,36 +502,46 @@ export const restore = (typed: string, title: string): Promise<NotRestored | {da
             file ? await decode(file, secret) : null;
         let file = picked ?? back;
         let found = await open(file);
-        // The record that came back with the phone wins over a chosen copy of the same record that holds less.
         const other = picked && back ? await open(back) : null;
+        // A chosen copy and a record that came back with the phone, both opened by this key and of the
+        // same record: the longer one is taken, and only when it holds the other one whole, block for
+        // block. Anything else (a record that is not whole, two lines of one record) is never written over.
         if (
             other &&
             typeof other !== 'string' &&
-            other.whole &&
-            (found === null ||
-                typeof found === 'string' ||
-                !found.whole ||
-                (found.head.record === other.head.record && found.head.blocks < other.head.blocks))
+            found &&
+            typeof found !== 'string' &&
+            found.head.record === other.head.record
         ) {
-            file = back;
-            found = other;
+            if (!other.whole || !found.whole) return 'damaged';
+            const [short, long] = found.blocks.length < other.blocks.length ? [found, other] : [other, found];
+            if (!short.blocks.every((b, i) => same(b, long.blocks[i] as Uint8Array))) return 'damaged';
+            if (long === other) {
+                file = back;
+                found = other;
+            }
         }
         if (!file || found === null || found === 'unreadable') return 'other';
         if (found === 'newer') return found;
         if (!found.whole) return 'damaged';
         const {record, written} = found.head;
+        const local: Local = {
+            phone: crypto.randomUUID(),
+            record,
+            secret: toBase64(secret),
+            // Giving the right key is a check of the printed key.
+            checked: today(),
+            restored: true,
+        };
         try {
-            // The key first: a record on the disk without its key cannot be opened.
-            await disk.writeLocal(
-                JSON.stringify({
-                    phone: crypto.randomUUID(),
-                    record,
-                    secret: toBase64(secret),
-                    // Giving the right key is a check of the printed key.
-                    checked: today(),
-                } satisfies Local),
-            );
-            if (file !== back) await disk.writeRecord(record + EXT, toBase64(file));
+            if (file === back) await disk.writeLocal(JSON.stringify(local));
+            else {
+                // The key first: a record on the disk without its key cannot be opened. It is marked
+                // until the record is there too, so a restore stopped half way leaves nothing behind.
+                await disk.writeLocal(JSON.stringify({...local, restoring: true} satisfies Local));
+                await disk.writeRecord(record + EXT, toBase64(file));
+                await disk.writeLocal(JSON.stringify(local));
+            }
         } catch {
             return 'failed';
         }

@@ -19,7 +19,7 @@ import './key-page';
 import './lock-page';
 import type {Movement} from '../lib/money/entry';
 import type {Balance} from '../lib/money/ledger';
-import {about, type CopyState, onAway, onBackButton, photoOfKey, printPage} from './native';
+import {about, type CopyState, onAway, onBackButton, photoOfKey, printPage, shield} from './native';
 import type {PersonForm} from './person-form';
 import type {RestorePage, RestoreProblem} from './restore-page';
 import './restore-page';
@@ -419,6 +419,18 @@ export class AppRoot extends LocalizedElement {
         this.sheetFailed = (await printPage(html, name)) === 'failed';
         clearTimeout(opened);
         this.printing = false;
+    }
+
+    /** Whether a key is on the screen, shown or being typed. */
+    private keyShown = false;
+
+    protected updated(): void {
+        const shown =
+            this.gate === 'lost' ||
+            this.panel.some((p) => p === 'key' || p === 'sheet' || p === 'check' || p === 'restore');
+        if (shown === this.keyShown) return;
+        this.keyShown = shown;
+        shield(shown);
     }
 
     firstUpdated(): void {

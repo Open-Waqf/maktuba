@@ -239,6 +239,42 @@ test('killed between the key and the record: the copy can be brought back again'
     expect(await stored(page)).toHaveLength(3);
 });
 
+test('after a restore that was stopped, a new entry starts a record of its own', async ({page}) => {
+    const copy = await oldPhone(page);
+    const old = (await disk(page)).local?.record;
+    await newPhone(page, copy.data);
+    await page.getByTestId('restore-have').click();
+    await page.getByTestId('restore-pick').click();
+    await set(page, 'fake.kill', 'before the record');
+    await typeKey(page, copy.key);
+    await expect.poll(async () => (await disk(page)).local !== null).toBe(true);
+    await set(page, 'fake.kill', null);
+    await openApp(page);
+    // The owner does not restore again, and writes. The key of the copy must not be used for it:
+    // two different records under one id and one key could not be told apart.
+    await write(page, 'Salma', {amount: '3'}, 'copy-ask');
+    const now = await disk(page);
+    expect(now.local?.record).not.toBe(old);
+    expect(now.record?.name).toBe(`${now.local?.record}.mkt`);
+    expect(await stored(page)).toHaveLength(2);
+});
+
+test('a record that came back damaged is never replaced by a chosen copy', async ({page}) => {
+    const older = await oldPhone(page);
+    await write(page, 'Karim', {amount: '9'});
+    const fresher = (await disk(page)).record as {name: string; data: string};
+    // What Android brought back holds the most, but its end is cut. The chosen copy is whole, and older.
+    const cut = btoa(atob(fresher.data).slice(0, -20));
+    await page.evaluate(() => localStorage.clear());
+    await set(page, 'maktuba.record', JSON.stringify({name: fresher.name, data: cut}));
+    await set(page, 'fake.file', older.data);
+    await openApp(page);
+    await page.getByTestId('restore-pick').click();
+    await typeKey(page, older.key);
+    await expect(page.getByTestId('restore-problem')).toContainText('This copy could not be read.');
+    expect(await disk(page)).toEqual({local: null, record: {name: fresher.name, data: cut}});
+});
+
 test('a phone that already holds entries is not offered a restore', async ({page}) => {
     await oldPhone(page);
     await expect(page.getByTestId('restore-have')).toHaveCount(0);

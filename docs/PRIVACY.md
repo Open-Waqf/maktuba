@@ -3,8 +3,8 @@
 Maktuba is being built. This page describes what the current version does, and grows with it.
 
 - **What is kept.** Your language and theme, on your phone. Your entries are in one encrypted file, in the app's own
-  folder. Without the key, the file shows its format, two ids made at random, two dates, and the number and size of the
-  changes. Never a name or an amount.
+  folder. Without the key, the file shows its format, two ids made at random, the moment the record was started
+  and the moment the file was written, and the number and size of the changes. Never a name or an amount.
 - **The key.** It is made on your phone and never leaves it, except on the sheet you print. The phone's secure
   hardware locks it: the app opens only after your fingerprint or your screen lock, at each start and after one minute
   away. Until you have checked your printed key, the phone also keeps the key unlocked in a private file of the app,
@@ -15,9 +15,9 @@ Maktuba is being built. This page describes what the current version does, and g
   print screen. Whoever has the sheet and a copy of the record can read it.
 - **The photo of the printed key.** To check your sheet, the app opens your phone's own camera app for one photo. The
   app has no camera permission. The photo is written into a private temporary file of the app, read on the phone, and
-  deleted at once. It is not sent anywhere.
+  deleted at once, and again at each start of the app. It is not sent anywhere.
 - **The list of recent apps** shows no picture of the record. On Android 12 and older this also blocks screenshots
-  inside the app.
+  inside the app. On every version, no screenshot or screen recording can be taken while your key is on the screen.
 - **The copy outside the phone.** You choose a folder once, in Android's own folder screen, for example in Google
   Drive. After each change the app writes the same encrypted file there. That folder is the only place outside its own
   storage the app can write to. The app has no internet access: the app of the folder (Drive, for example) sends the
@@ -31,7 +31,7 @@ Maktuba is being built. This page describes what the current version does, and g
   backup may be older than the copy in your folder.
 - **The phone the record came from** sees in the folder that another phone continues the record, by the name of the new
   copy. It then only shows the record and no longer writes.
-- **Not finished.** The format and the way back have not been reviewed yet. Only the test app (Maktuba Dev) saves: use
+- **Not finished.** The format and the way back were reviewed once and corrected. The full rehearsal is still to come. Only the test app (Maktuba Dev) saves: use
   invented data only. Any other build refuses to save entries.
 - **Phone numbers** are typed by you. The app does not read your contacts, and never calls: the phone button opens
   your phone's own dialler with the number, and you decide.

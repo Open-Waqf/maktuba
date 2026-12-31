@@ -146,6 +146,23 @@ test('a record that does not open is never written over', async ({page}) => {
     );
 });
 
+test('a key file that makes no sense shows the problem, and nothing is written over', async ({page}) => {
+    await openApp(page);
+    await write(page, 'Karim', {amount: '5'});
+    const before = (await onDisk(page)).data;
+    await page.evaluate(() => {
+        const local = JSON.parse(localStorage.getItem('maktuba.local') ?? '{}');
+        // Not a key: too short.
+        localStorage.setItem('maktuba.local', JSON.stringify({...local, secret: 'AAAA'}));
+    });
+    await openApp(page);
+    await expect(page.getByTestId('record-problem')).toBeVisible();
+    await expect(page.getByTestId('add')).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('maktuba.record') ?? '{}').data)).toBe(
+        before,
+    );
+});
+
 test('a file cut short is not shown as the record, and is not written over', async ({page}) => {
     await openApp(page);
     await write(page, 'Karim', {amount: '5'});
@@ -172,7 +189,8 @@ test('one damaged change is carried along, untouched, when the record is written
     await page.evaluate(() => {
         const record = JSON.parse(localStorage.getItem('maktuba.record') ?? '{}');
         const bytes = [...atob(record.data)];
-        const at = bytes.length - 28 - 10;
+        // Inside what is encrypted, before its last 16 bytes: those also tie the seal to this change.
+        const at = bytes.length - 28 - 16 - 4;
         bytes[at] = String.fromCharCode((bytes[at] as string).charCodeAt(0) ^ 1);
         record.data = btoa(bytes.join(''));
         localStorage.setItem('maktuba.record', JSON.stringify(record));
@@ -227,7 +245,7 @@ test('in Arabic, as approved @rtl-only', async ({page}) => {
     await openApp(page);
     await write(page, 'Karim', {amount: '5'});
     await write(page, 'Samir', {amount: '7'});
-    await hurtFile(page, -38);
+    await hurtFile(page, -48);
     await openApp(page);
     expect(await read(page, 'record-unread')).toBe('تعذّرت قراءة تغيير واحد. الباقي معروض، ولم يُحذف شيء.');
     await hurtFile(page, 5, 2);
@@ -247,7 +265,7 @@ for (const theme of ['light', 'dark'] as const) {
         await openApp(page);
         await write(page, 'Karim', {amount: '5'});
         await write(page, 'Samir', {amount: '7'});
-        await hurtFile(page, -38);
+        await hurtFile(page, -48);
         await openApp(page);
         await setTheme(page, theme);
         await expect(page.getByTestId('record-unread')).toBeVisible();

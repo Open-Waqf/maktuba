@@ -20,6 +20,7 @@ import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.print.PrintJob;
 import android.print.PrintJobInfo;
 import android.print.PrintManager;
+import android.view.WindowManager;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.util.Base64;
@@ -205,7 +206,12 @@ public class MaktubaPlugin extends Plugin {
     public synchronized void recordOpen(PluginCall call) {
         try {
             String[] names = records().list((dir, n) -> isRecordName(n));
-            if (names == null) names = new String[0];
+            if (names == null) {
+                // No folder yet: nothing was ever written. A folder that cannot be listed is not "no
+                // record": saying so would let the next save write over the record that is there.
+                if (records().exists()) throw new IOException("The record folder cannot be listed");
+                names = new String[0];
+            }
             Arrays.sort(names);
             String wanted = call.getString("name", names.length == 1 ? names[0] : null);
             byte[] local = SafeFile.read(local());
@@ -230,7 +236,9 @@ public class MaktubaPlugin extends Plugin {
             return;
         }
         try {
-            SafeFile.write(new File(records(), name), Base64.decode(data, Base64.NO_WRAP));
+            SafeFile.grow(new File(records(), name), Base64.decode(data, Base64.NO_WRAP));
+            // The copy outside the phone is owed from this moment, also if the app is killed right now.
+            CopyJob.owed(getContext(), name);
             call.resolve();
         } catch (IOException | RuntimeException e) { // No room left, for example. The old file is untouched.
             call.reject("The record was not written");
@@ -388,10 +396,19 @@ public class MaktubaPlugin extends Plugin {
         }
     }
 
+    /** A photo of the key left by a run that Android stopped while the camera was open. */
+    @Override
+    public void load() {
+        photo().delete();
+    }
+
     @ActivityCallback
     private void photoTaken(PluginCall call, ActivityResult result) {
-        if (call == null) return;
         File file = photo();
+        if (call == null) {
+            file.delete();
+            return;
+        }
         // Reading a photo takes a moment: not on the thread that draws.
         new Thread(() -> {
             try {
@@ -530,17 +547,38 @@ public class MaktubaPlugin extends Plugin {
             call.reject("Not a record");
             return;
         }
-        CopyJob.prefs(getContext()).edit().putString(CopyJob.RECORD, name).putBoolean(CopyJob.PENDING, true).commit();
+        CopyJob.prefs(getContext())
+            .edit()
+            .putString(CopyJob.RECORD, name)
+            .putBoolean(CopyJob.PENDING, true)
+            .putBoolean(CopyJob.RESTORED, call.getBoolean("restored", false))
+            .commit();
         copying.execute(() -> {
-            if (CopyJob.run(getContext()).equals(CopyJob.FAILED)) {
+            if (CopyJob.run(getContext(), true).equals(CopyJob.FAILED)) {
                 try {
                     Thread.sleep(SECOND_TRY_MS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
-                CopyJob.run(getContext());
+                CopyJob.run(getContext(), true);
             }
             call.resolve(copyAnswer(CopyJob.prefs(getContext())));
+        });
+    }
+
+    /**
+     * While the key is on the screen, no screenshot and no screen sharing. Below Android 13 the whole
+     * app is already closed to them (MainActivity).
+     */
+    @PluginMethod
+    public void shield(PluginCall call) {
+        boolean on = call.getBoolean("on", false);
+        getActivity().runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            }
+            call.resolve();
         });
     }
 

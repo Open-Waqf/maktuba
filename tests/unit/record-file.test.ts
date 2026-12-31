@@ -42,7 +42,7 @@ const secret = fromBase64('AAECAwQFBgcICQoLDA0ODw==');
 
 async function file(list: readonly Change[] = changes, withSecret = secret) {
     const key = await keyFor(withSecret, RECORD);
-    const blocks = await seal(key, RECORD, 0, list, '2026-12-29T18:20:00.000Z');
+    const blocks = await seal(key, RECORD, [], list, '2026-12-29T18:20:00.000Z');
     return {key, blocks, bytes: await encode(head, blocks, key)};
 }
 const opened = async (bytes: Uint8Array, withSecret = secret) => {
@@ -91,7 +91,7 @@ describe('the record file', () => {
     it('adds changes without touching the blocks already there', async () => {
         const {key, blocks} = await file();
         const more: Change = {type: 'cancellation', id: 'c', cancels: 'm1'};
-        const added = await seal(key, RECORD, blocks.length, [more], '2026-12-30T08:00:00.000Z');
+        const added = await seal(key, RECORD, blocks, [more], '2026-12-30T08:00:00.000Z');
         const found = await opened(await encode(head, [...blocks, ...added], key));
         expect(good(found)).toEqual({changes: [...changes, more], unread: 0, whole: true});
         expect(found.blocks.slice(0, 4).map(toBase64)).toEqual(blocks.map(toBase64));
@@ -100,7 +100,11 @@ describe('the record file', () => {
     it('keeps the time each change was written, encrypted with it', async () => {
         const {key, blocks} = await file();
         const iv = blocks[0]!.slice(0, 12);
-        const additionalData = new TextEncoder().encode(`maktuba 1 block ${RECORD} 0`);
+        // What is authenticated with the first block: its record, its place, and "no block before".
+        const additionalData = new Uint8Array([
+            ...new TextEncoder().encode(`maktuba 1 block ${RECORD} 0 `),
+            ...new Uint8Array(16),
+        ]);
         const open = await crypto.subtle.decrypt(
             {name: 'AES-GCM', iv, additionalData},
             key,
@@ -110,6 +114,42 @@ describe('the record file', () => {
             at: '2026-12-29T18:20:00.000Z',
             c: changes[0],
         });
+    });
+});
+
+describe('two phones that both went on from one copy', () => {
+    /** The record up to the copy, then one more change on each phone. */
+    async function forked() {
+        const {key, blocks} = await file();
+        const more = (id: string): Change => ({type: 'cancellation', id, cancels: 'm1'});
+        const [a1] = await seal(key, RECORD, blocks, [more('a1')], '2026-12-30T08:00:00.000Z');
+        const [b1] = await seal(key, RECORD, blocks, [more('b1')], '2026-12-30T09:00:00.000Z');
+        const [a2] = await seal(key, RECORD, [...blocks, a1!], [more('a2')], '2026-12-30T10:00:00.000Z');
+        return {key, blocks, a1: a1!, b1: b1!, a2: a2!};
+    }
+
+    it("a change of one phone does not open in the middle of the other phone's record", async () => {
+        const {key, blocks, a1, b1, a2} = await forked();
+        const mine = await opened(await encode(head, [...blocks, a1, a2], key));
+        expect(good(mine)).toMatchObject({unread: 0, whole: true});
+        // The other phone's change in the place of mine: what comes after it no longer opens.
+        const mixed = await opened(await encode(head, [...blocks, b1, a2], key));
+        expect(mixed.unread).toBe(1);
+        expect(mixed.changes.map((c) => ('id' in c ? c.id : ''))).not.toContain('a2');
+    });
+
+    it("the last change swapped for the other phone's is seen by the seal", async () => {
+        const {key, blocks, a1, b1} = await forked();
+        const mine = await encode(head, [...blocks, a1], key);
+        const swapped = mine.slice();
+        const at = placeOf(mine, [...blocks, a1], 4) + 4;
+        expect(b1.length).toBe(a1.length);
+        swapped.set(b1, at);
+        const found = await opened(swapped);
+        // The change itself opens (it was written after the same blocks), but the file is not whole:
+        // it is never shown as the record, nor written over.
+        expect(found.whole).toBe(false);
+        expect(good(await opened(mine)).whole).toBe(true);
     });
 });
 
@@ -142,10 +182,24 @@ describe('a damaged file', () => {
         );
     });
 
+    it('a hit on the last 16 bytes of a change hides it and the next one, or the whole file for the last', async () => {
+        const {bytes, blocks} = await file();
+        const hit = (place: number) => {
+            const hurt = bytes.slice();
+            const end = placeOf(bytes, blocks, place) + 4 + blocks[place]!.length;
+            hurt[end - 3]! ^= 1;
+            return opened(hurt);
+        };
+        expect(good(await hit(1))).toEqual({changes: [changes[0], changes[3]], unread: 2, whole: true});
+        // The seal holds on to the last change: the file is not whole, so it is never shown or written over.
+        expect((await hit(3)).whole).toBe(false);
+    });
+
     it('sees a block that was moved', async () => {
         const {key, blocks} = await file();
         const swapped = await encode(head, [blocks[1]!, blocks[0]!, blocks[2]!, blocks[3]!], key);
-        expect(good(await opened(swapped))).toEqual({changes: changes.slice(2), unread: 2, whole: true});
+        // The two that moved, and the one after them, which is tied to the block that was before it.
+        expect(good(await opened(swapped))).toEqual({changes: changes.slice(3), unread: 3, whole: true});
     });
 
     it('sees a file cut short, at any byte, and never calls it whole', async () => {

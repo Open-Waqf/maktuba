@@ -1,8 +1,8 @@
 # The record file
 
 Everything the owner writes is one file, `record/<record id>.mkt`, in the app's own folder. The code is
-`src/lib/record-file.ts`. This is **format 1**. It may still change until the review planned before real data goes in.
-After that, every later version must open it: `tests/fixtures/record-1.mkt` is kept for that, and a test opens it on
+`src/lib/record-file.ts`. This is **format 1**. It was reviewed on 31 December 2026 and changed once after that review (the chain and the seal
+below). No real data was written before. From now on, every later version must open it: `tests/fixtures/record-1.mkt` is kept for that, and a test opens it on
 every run.
 
 ## What is in it
@@ -17,21 +17,30 @@ every run.
 | Seal: a nonce (12) and a tag (16) | 28 | no |
 
 A change is one thing the owner did (a person, an entry, a cancellation, a forgiven debt, the owner's name, an export),
-as JSON, together with the moment it was written. The list only grows: nothing in it is ever changed.
+as JSON, together with the moment it was written. The list only grows: nothing in it is ever changed. Numbers are
+written with the high byte first.
 
 ## How it is protected
 
 - The owner's key is 128 bits, made at random by the app. The key that encrypts is made from it and from the record id
   (HKDF, SHA-256), so each record has its own.
-- Each change is encrypted on its own with AES-256-GCM. It is tied to its record and to its place in the file: a block
-  that was moved, or taken from another record, does not open.
-- The seal ties the head, and so the number of changes, to the key. A file cut short, or with a changed head, is seen.
+  The salt is the record id and the info is `maktuba record 1`.
+- Each change is encrypted on its own with AES-256-GCM. It is tied to its record, to its place in the file and to the
+  change before it: its associated data is `maktuba 1 block <record id> <place> ` followed by the tag of the block
+  before (16 zero bytes for the first). A block that was moved, taken from another record, or written after a
+  different past does not open.
+- The seal ties the head, and so the number of changes, and the last change to the key: its associated data is
+  `maktuba 1 seal `, the bytes of the head, then the tag of the last block. A file cut short, with a changed head, or
+  whose last change was swapped for another one, is seen.
+- So two phones that both went on from the same copy cannot be mixed into one file that looks whole.
+- The price: a hit on the last 16 bytes of a change also hides the change after it. On the last change it makes the
+  whole file unreadable. The copy before, kept as `.old`, is the way back.
 
 ## What the app does with a file that is not right
 
 | What is found | What the owner sees | Is the file written again? |
 |---|---|---|
-| Not a record, another key, cut short, a changed head, or no key on this phone | "The record on this phone could not be read" | Never |
+| Not a record, another key, cut short, a changed head, a changed end of the last change, the file of another record, a key file that makes no sense, or no key on this phone | "The record on this phone could not be read" | Never |
 | A newer format | "Written by a newer version of Maktuba" | Never |
 | Some changes do not open (a changed byte), the rest is whole | The rest, and how many could not be read | Yes. The damaged blocks are carried along, byte for byte. |
 
@@ -44,6 +53,10 @@ Android writes it as `<name>.new`, forces it to the disk, then puts it in place 
 (`SafeFile.java`). The app says "saved" only after that. If the app is killed at any moment, the file is the old one or
 the new one, whole. Saves wait their turn, so two at the same moment cannot lose one.
 
+A record only grows, so Android refuses to put a file with fewer bytes in place of the record that is there
+(`SafeFile.grow`). When the record folder is there but cannot be listed, the app says the record could not be read. It
+does not take it for an empty app.
+
 ## The copy outside the phone
 
 After each save, the record file is copied as it is, encrypted, into the folder the owner chose
@@ -54,21 +67,27 @@ After each save, the record file is copied as it is, encrypted, into the folder 
   name or as `.old`.
 - **Never over someone else's copy.** Only a file this install wrote itself is replaced. A copy of this record that
   is already in the folder (from an earlier install, or from the phone the record came from) may hold more than the
-  phone does: it keeps its name, and ours gets the next number, `maktuba-<record id>-2.mkt`, then `-3`. The same
-  happens when the record on the phone is shorter than its last copy. The copy of another record has another name and
+  phone does: it keeps its name, and ours gets the number after the highest one in the folder,
+  `maktuba-<record id>-2.mkt`, then `-3`. Files ending in `.old` and `.new` count too. The same happens when the
+  record on the phone is shorter than its last copy. An install that brought the record back never takes the name
+  without a number. The copy of another record has another name and
   is never touched; the owner is told once that it is there.
 - **One phone writes.** A phone that finds a copy of its record with a higher number than its own, which it did not
-  write, knows that another phone continues the record. It stops writing and says so. It looks at each start, each
+  write, knows that another phone continues the record. It stops writing and says so. An install that started the
+  record and has no copy yet stops as soon as it finds any copy of its record: someone else wrote it. An install that
+  brought the record back does not, because the copy it came from is there. It looks at each start, each
   return to the app and before each copy. Only names are read. A folder that does not answer changes nothing, so a
   phone with no network learns it later; what it wrote meanwhile stays in its own file and never replaces the other.
-- **Second chance.** Each copy first plans a job with Android (JobScheduler, about 15 minutes later, then with longer
-  waits). It runs with no screen and no key, also when the app is closed, and is cancelled when the copy is written.
+- **Second chance.** Each save, also one made before the copy is tried, and each copy first plan a job with Android
+  (JobScheduler, 15 minutes later at the earliest, then waits that start at 30 minutes and double). It runs with no screen and no key, also when the app is closed, and is cancelled when the copy is written.
   It needs no permission, so it does not survive a phone restart: the app tries again when it is next opened.
 - **When it fails.** After a failed try and a second one two seconds later, the home screen says so, with the day of
   the last copy, "Try again" and "Send the file". When the folder is gone or the right on it was taken away, it asks
   for a folder.
-- **What Android remembers** (preferences `copy`, in no backup): the folder, the name of our copy, its size, the day of
-  the last copy, and whether a change still waits. The right on a folder does not survive a new install.
+- **What Android remembers** (preferences `copy`, in no backup): the folder, the record id, the name of our copy, its
+  size, the moment of the last copy, whether a change still waits, the last problem, whether the question was asked,
+  whether this install wrote a copy, whether it brought the record back, whether another phone continues the record,
+  and one note to show once. The right on a folder does not survive a new install.
 - The app cannot check a copy by reading it back: a folder in the cloud reports a size of 0 while it is still sending.
 
 ## Bringing a record back
@@ -79,25 +98,30 @@ Offered only where nothing is written: an empty app, or a record that Android's 
 - The owner chooses a file in Android's file screen. Its head is read without the key, to show the day it was written.
 - The key is typed or photographed. It is taken only when it opens the file whole. A file that is cut or changed is
   refused, because it could hide a loss: the copy before it is in the folder as `.old`.
-- Only then is anything written: first the key (`local.json`, with a new phone id and the day as the day of the
-  check), then the record file, exactly as it was in the copy. Killed between the two, the app is still empty and the
-  copy can be brought back again.
+- Only then is anything written: first the key (`local.json`, with a new phone id, the day as the day of the check,
+  and the mark `restoring`), then the record file, exactly as it was in the copy, then `local.json` again without the
+  mark. Killed between the first two, the next start finds the mark and no record file, and drops the key file: the
+  app is empty again and the copy can be brought back again. Without the mark, a new entry would have started a second
+  record with the same id and key.
 - When Android brought the record back, the file is already there and only the key is written.
-- When both exist, the record that came with the phone is used if it is the same record and holds more than the
-  chosen copy.
-- The new phone id means the next copy gets the next number in the folder, which is how the old phone learns that the
-  record moved.
+- When both exist and are the same record, both must be whole and one must hold the other, change for change. The
+  longer one is kept. If they went two ways, or the one on the phone is damaged, the copy is refused and nothing is
+  replaced.
+- `local.json` keeps `restored`. With it the next copy gets a number in the folder, which is how the old phone learns
+  that the record moved.
 
 ## The key
 
-The key is made at the first save. It is kept in `local.json`, next to the record folder and outside what Android's
+The key is made at the first save, or when the owner opens the key screen before that. It is kept in `local.json`, next to the record folder and outside what Android's
 backup takes.
 
 | In `local.json` | When |
 |---|---|
 | `secret`: the key as it is | From the first save. On a phone with no screen lock, always. |
 | `locked`: the key locked by the phone | From the next opening on a phone with a screen lock |
-| `checked`: a day | The owner typed the printed key and it was the right one |
+| `checked`: a day | The owner typed or photographed the printed key, and it was the right one. A key typed where there is no record to open is taken, but not called checked. |
+| `restored` | This install brought the record back from a copy |
+| `restoring` | Only between the two writes of a restore |
 
 - **Locked by the phone.** A second key lives in the phone's secure hardware (Android Keystore, AES-256-GCM) and never
   leaves it. It works only after the fingerprint or the screen lock. On Android 11 and newer each use asks by itself.
@@ -113,12 +137,19 @@ backup takes.
   (`src/lib/key.ts`).
 - **Checked.** The owner types the 40 digits, or photographs the QR code of the sheet with the phone's camera app
   (`QrPhoto.java`, ZXing). The key in the photo is compared with the key on the phone. The photo never enters the web
-  page.
+  page. It is deleted at once, and again at each start of the app in case the app was killed in between.
+- **No picture of the key.** While the key, the sheet, the check or the restore is on the screen, Android refuses
+  screenshots and screen recording (`shield`).
 - **Opening.** The phone asks at each start, and after one minute away. Time in the print or share screen that the app
   opened does not count. The lock screen then covers what was open: nothing typed is lost, and the record stays in
   the app's memory until Android closes the app.
 
-## Not yet
+## Known and left open
 
-- A record that comes back from a backup has no key on the phone: it shows as "could not be read" until the owner's
-  key can be typed there.
+- If the record folder ever held two record files, the app would open the first and say nothing about the other.
+  The app never writes a second one.
+- A file cut in the middle of its head gives the same "could not be read" as any other damage.
+- On Android 8 to 10 a weak face unlock may open the key, because those versions cannot ask for a strong one with a PIN.
+- A cloud folder can show an old list of names for a while. A copy may then get a number that is already taken; no
+  file is lost, there are only two copies with close names.
+- `CopyJob`, the folder access and `KeyVault` have no test that runs without a phone. They were checked by hand.

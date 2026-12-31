@@ -84,4 +84,20 @@ public class SafeFileTest {
             assertFalse(MaktubaPlugin.isRecordName(bad));
         }
     }
+
+    @Test
+    public void aRecordIsNeverReplacedByAShorterOne() throws IOException {
+        byte[] longer = "one two three".getBytes();
+        SafeFile.grow(record(), longer);
+        try {
+            SafeFile.grow(record(), "one".getBytes());
+            throw new AssertionError("A shorter record was written");
+        } catch (IOException e) {
+            // Expected: the caller did not see the record that is there.
+        }
+        assertArrayEquals(longer, SafeFile.read(record()));
+        // The same size or more goes through.
+        SafeFile.grow(record(), "one two three four".getBytes());
+        assertArrayEquals("one two three four".getBytes(), SafeFile.read(record()));
+    }
 }

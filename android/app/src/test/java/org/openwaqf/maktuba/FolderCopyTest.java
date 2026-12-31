@@ -127,7 +127,7 @@ public class FolderCopyTest {
         Fake folder = new Fake();
         folder.files.put(OTHER, bytes("theirs"));
         folder.files.put(OTHER + ".old", bytes("their old"));
-        String name = FolderCopy.freeName(folder.names(), RECORD);
+        String name = FolderCopy.freeName(folder.names(), RECORD, false);
         assertEquals(NAME, name);
         assertTrue(FolderCopy.others(folder.names(), RECORD));
         FolderCopy.put(folder, name, bytes("one"));
@@ -141,14 +141,14 @@ public class FolderCopyTest {
         Fake folder = new Fake();
         // Written by an earlier install: it may hold more than this phone does.
         folder.files.put(NAME, bytes("a longer record from before"));
-        String name = FolderCopy.freeName(folder.names(), RECORD);
+        String name = FolderCopy.freeName(folder.names(), RECORD, false);
         assertEquals("maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-2.mkt", name);
         // It is this record: nothing to tell the owner about another one.
         assertFalse(FolderCopy.others(folder.names(), RECORD));
         FolderCopy.put(folder, name, bytes("one"));
         assertArrayEquals(bytes("a longer record from before"), folder.files.get(NAME));
         // And a third one, after that.
-        assertEquals("maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-3.mkt", FolderCopy.freeName(folder.names(), RECORD));
+        assertEquals("maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-3.mkt", FolderCopy.freeName(folder.names(), RECORD, false));
     }
 
     @Test
@@ -156,40 +156,62 @@ public class FolderCopyTest {
         assertTrue(FolderCopy.isCopy(NAME));
         assertTrue(FolderCopy.isCopy("maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-2.mkt"));
         assertFalse(FolderCopy.isCopy(NAME + ".old"));
+        assertEquals(NAME, FolderCopy.copyOf(NAME + ".old"));
+        assertEquals(NAME, FolderCopy.copyOf(NAME + ".new"));
         assertFalse(FolderCopy.isCopy("holiday.jpg"));
         assertFalse(FolderCopy.isCopy(null));
         assertFalse(FolderCopy.others(Arrays.asList("holiday.jpg", NAME, NAME + ".old"), RECORD));
     }
 
+    private static final String SECOND = "maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-2.mkt";
+    private static final String THIRD = "maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-3.mkt";
+
     @Test
     public void anotherPhoneThatContinuesTheRecordIsSeenByTheNameOfItsCopy() {
-        String second = "maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-2.mkt";
-        String third = "maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-3.mkt";
         List<String> first = Arrays.asList(NAME);
         // Our own files, the copy of another record, anything else: the record is still ours.
         List<String> alone = Arrays.asList(NAME, NAME + ".old", NAME + ".new", OTHER, "holiday.jpg");
-        assertFalse(FolderCopy.movedOn(alone, RECORD, NAME, first));
+        assertFalse(FolderCopy.movedOn(alone, RECORD, NAME, first, false));
         // A copy of this record with a higher number, that we did not write: another phone took it over.
-        assertTrue(FolderCopy.movedOn(Arrays.asList(NAME, second), RECORD, NAME, first));
+        assertTrue(FolderCopy.movedOn(Arrays.asList(NAME, SECOND), RECORD, NAME, first, false));
+        // Also when only its ".new" or ".old" is there yet.
+        assertTrue(FolderCopy.movedOn(Arrays.asList(NAME, SECOND + ".new"), RECORD, NAME, first, false));
         // Unless we wrote that one too (the record on this phone once came back shorter).
-        assertFalse(FolderCopy.movedOn(Arrays.asList(NAME, second), RECORD, second, Arrays.asList(NAME, second)));
+        assertFalse(FolderCopy.movedOn(Arrays.asList(NAME, SECOND), RECORD, SECOND, Arrays.asList(NAME, SECOND), false));
         // The phone that took over is not stopped by the copy it came from.
-        assertFalse(FolderCopy.movedOn(Arrays.asList(NAME, second), RECORD, second, Arrays.asList(second)));
+        assertFalse(FolderCopy.movedOn(Arrays.asList(NAME, SECOND), RECORD, SECOND, Arrays.asList(SECOND), true));
         // And is stopped in its turn by the next one.
-        assertTrue(FolderCopy.movedOn(Arrays.asList(NAME, second, third), RECORD, second, Arrays.asList(second)));
+        assertTrue(FolderCopy.movedOn(Arrays.asList(NAME, SECOND, THIRD), RECORD, SECOND, Arrays.asList(SECOND), true));
+    }
+
+    @Test
+    public void aPhoneThatChoosesItsFolderLateSeesThatItsRecordMoved() {
+        List<String> none = Arrays.asList();
+        // The record went to a new phone by Android's transfer, and that phone chose the folder first.
+        // The phone that started the record finds a copy of it there: it is the one that stops.
+        assertTrue(FolderCopy.movedOn(Arrays.asList(SECOND), RECORD, "", none, false));
+        // The new phone, in a folder with the copy it came from, or with none, goes on.
+        assertFalse(FolderCopy.movedOn(Arrays.asList(NAME), RECORD, "", none, true));
+        assertFalse(FolderCopy.movedOn(none, RECORD, "", none, true));
+        // A first copy in an empty folder, or beside another record, is nobody's take-over.
+        assertFalse(FolderCopy.movedOn(Arrays.asList(OTHER, "holiday.jpg"), RECORD, "", none, false));
     }
 
     @Test
     public void aNewCopyGetsTheNumberAfterTheHighest() {
-        String third = "maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-3.mkt";
         // The second was deleted by hand: the next one must still come after the third.
         assertEquals(
             "maktuba-0b0e3c52-8d8e-4b62-9a51-3b1f6f2f8a10-4.mkt",
-            FolderCopy.freeName(Arrays.asList(NAME, third, OTHER), RECORD)
+            FolderCopy.freeName(Arrays.asList(NAME, THIRD, OTHER), RECORD, false)
         );
+        // A copy that is only there as ".old" (its phone was stopped between two steps) still has its name.
+        assertEquals(SECOND, FolderCopy.freeName(Arrays.asList(NAME + ".old", NAME + ".new"), RECORD, true));
+        // A record that came from a copy never takes the first name, even in an empty folder.
+        assertEquals(SECOND, FolderCopy.freeName(Arrays.asList(), RECORD, true));
+        assertEquals(NAME, FolderCopy.freeName(Arrays.asList(), RECORD, false));
         assertEquals(1, FolderCopy.number(NAME, RECORD));
-        assertEquals(3, FolderCopy.number(third, RECORD));
+        assertEquals(3, FolderCopy.number(THIRD, RECORD));
+        assertEquals(1, FolderCopy.number(NAME + ".old", RECORD));
         assertEquals(0, FolderCopy.number(OTHER, RECORD));
-        assertEquals(0, FolderCopy.number(NAME + ".old", RECORD));
     }
 }

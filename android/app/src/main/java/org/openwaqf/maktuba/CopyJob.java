@@ -56,6 +56,8 @@ public class CopyJob extends JobService {
     static final String LAST = "last";
     /** Every name this app gave its copy in this folder. */
     static final String OURS = "ours";
+    /** The record came from a copy or a backup: the copies already in the folder are the ones it came from. */
+    static final String RESTORED = "restored";
     /** How many bytes the last copy had. A record only grows. */
     static final String SIZE = "size";
     /** The folder holds another copy, and the owner has not been told yet. */
@@ -74,13 +76,14 @@ public class CopyJob extends JobService {
      * Copies the record now. One at a time, for the app and the job alike. The job is planned first, so
      * a change still gets its copy when Android kills the app in the middle.
      */
-    static synchronized String run(Context context) {
+    static synchronized String run(Context context, boolean plan) {
         SharedPreferences prefs = prefs(context);
         String tree = prefs.getString(TREE, null);
         String record = prefs.getString(RECORD, null);
         if (tree == null || !MaktubaPlugin.isRecordName(record)) return NONE;
         prefs.edit().putBoolean(PENDING, true).commit();
-        plan(context);
+        // Not from the job itself: planning it again would stop it, and lose its growing waits.
+        if (plan) plan(context);
         String result = FAILED;
         long size = 0;
         try {
@@ -92,7 +95,7 @@ public class CopyJob extends JobService {
                 else {
                     String file = prefs.getString(FILE, null);
                     List<String> names = folder.names();
-                    if (file != null && movedOn(prefs, names, record)) {
+                    if (movedOn(prefs, names, record)) {
                         prefs.edit().putBoolean(MOVED, true).putBoolean(PENDING, false).remove(PROBLEM).commit();
                         scheduler(context).cancel(JOB);
                         return MOVED;
@@ -101,7 +104,7 @@ public class CopyJob extends JobService {
                     // an older backup, for example). The longer copy stays, and this one gets a name of its own.
                     if (bytes.length < prefs.getLong(SIZE, 0)) file = null;
                     if (file == null) {
-                        file = FolderCopy.freeName(names, record);
+                        file = FolderCopy.freeName(names, record, prefs.getBoolean(RESTORED, false));
                         // Kept before the first write: a copy written and then forgotten would look
                         // like someone else's the next time.
                         Set<String> ours = ours(prefs);
@@ -127,7 +130,7 @@ public class CopyJob extends JobService {
         else edit.remove(PROBLEM).putBoolean(PENDING, false);
         edit.commit();
         // A folder that is gone comes back only when the owner chooses one: no use trying alone.
-        if (!result.equals(FAILED)) scheduler(context).cancel(JOB);
+        if (!result.equals(FAILED) && plan) scheduler(context).cancel(JOB);
         return result;
     }
 
@@ -140,7 +143,7 @@ public class CopyJob extends JobService {
     }
 
     private static boolean movedOn(SharedPreferences prefs, List<String> names, String record) {
-        return FolderCopy.movedOn(names, record, prefs.getString(FILE, ""), ours(prefs));
+        return FolderCopy.movedOn(names, record, prefs.getString(FILE, ""), ours(prefs), prefs.getBoolean(RESTORED, false));
     }
 
     /**
@@ -151,7 +154,7 @@ public class CopyJob extends JobService {
         SharedPreferences prefs = prefs(context);
         String tree = prefs.getString(TREE, null);
         String record = prefs.getString(RECORD, null);
-        if (tree == null || record == null || prefs.getString(FILE, null) == null) return;
+        if (tree == null || record == null) return;
         try {
             Tree folder = Tree.open(context, Uri.parse(tree));
             if (folder == null) return;
@@ -159,6 +162,17 @@ public class CopyJob extends JobService {
         } catch (IOException | RuntimeException e) {
             // Not now.
         }
+    }
+
+    /**
+     * A new record file was just written: its copy is owed. Remembered at once, with the job planned,
+     * so the copy follows even if the app is killed before it asks for it.
+     */
+    static void owed(Context context, String record) {
+        SharedPreferences prefs = prefs(context);
+        if (prefs.getString(TREE, null) == null) return;
+        prefs.edit().putString(RECORD, record).putBoolean(PENDING, true).commit();
+        plan(context);
     }
 
     private static JobScheduler scheduler(Context context) {
@@ -182,7 +196,7 @@ public class CopyJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         new Thread(() -> {
-            boolean again = prefs(this).getBoolean(PENDING, false) && run(this).equals(FAILED);
+            boolean again = prefs(this).getBoolean(PENDING, false) && run(this, false).equals(FAILED);
             jobFinished(params, again);
         })
             .start();
