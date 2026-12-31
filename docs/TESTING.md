@@ -202,3 +202,9 @@ three files in English and Arabic.
 
 - Not tested: all of this on a phone. Whether every folder app gives a name for its folder is not known; without a
   name the row shows only the last copy.
+
+## Upright only
+
+The app is held upright on a phone (`android:screenOrientation="portrait"`). `npm run check:android` reads the built
+app to prove it. Android ignores this on tablets and folded-out screens: there the app follows the device, and those
+screens were not tested.
