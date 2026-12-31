@@ -2,11 +2,11 @@
 import {dayFull, dayText} from './day';
 import {getLocale, type MessageKey, pluralOf, t} from './i18n';
 import {type Balance, isOpening} from './money/ledger';
-import {GROUPS, type Group, type Person, type RecordView, rowsOf} from './record';
+import {GROUPS, type Group, PARTS, type Part, type Person, type RecordView, rowsOf} from './record';
 import {isolate, moneyText} from './sentences';
 
 export interface PageGroup {
-    readonly group: Group;
+    readonly group: Group | Part;
     readonly title: string;
     readonly lines: ReadonlyArray<{readonly text: string; readonly amount: string}>;
 }
@@ -34,6 +34,32 @@ export function pageGroups(record: RecordView): PageGroup[] {
             return {text: more.length ? `${text}.` : text, amount: balances.map(amountOf).join(' + ')};
         });
         return [{group, title: t(TITLE[group]), lines}];
+    });
+}
+
+export const PART_TITLE: Record<Part, MessageKey> = {
+    call: 'family.call',
+    papers: 'family.papers',
+    money: 'family.money',
+    dues: 'family.dues',
+};
+
+/** What the family must find, after the debts and amanahs. A part with nothing in it is left out. */
+export function pageFamily(record: RecordView): PageGroup[] {
+    const comma = getLocale() === 'ar' ? '، ' : ', ';
+    return PARTS.flatMap((part) => {
+        const notes = record.family[part];
+        if (!notes.length) return [];
+        const lines = notes.map(({title, text, phone}) => {
+            const number = phone && `\u2066${phone.replace(/\s+/g, '\u00a0')}\u2069`;
+            const said =
+                part === 'call'
+                    ? [isolate(title), text && isolate(text), number].filter(Boolean).join(comma)
+                    : [isolate(title), text && isolate(text)].filter(Boolean).join(': ');
+            return {text: said, amount: ''};
+        });
+        if (part === 'dues') lines.push({text: t('family.scholar'), amount: ''});
+        return [{group: part, title: t(PART_TITLE[part]), lines}];
     });
 }
 

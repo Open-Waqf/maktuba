@@ -8,6 +8,8 @@ import {
     dialable,
     GROUPS,
     historyOf,
+    holdsSecret,
+    type Note,
     namesakes,
     type Person,
     rowsOf,
@@ -222,5 +224,59 @@ describe('totals', () => {
             doubtful: '300000 MAD',
             keptForMe: '700 USD',
         });
+    });
+});
+
+describe('what the family must find', () => {
+    const note = (id: string, part: Note['part'], title: string, more: Partial<Note> = {}): Note => ({
+        type: 'note',
+        id,
+        part,
+        title,
+        ...more,
+    });
+
+    it('keeps each part in the order it was written, and a later change replaces the line', () => {
+        const record = view([
+            note('a', 'papers', 'Deed'),
+            note('b', 'call', 'Youssef', {text: 'My brother', phone: '06 12'}),
+            note('c', 'papers', 'Passport'),
+            note('a', 'papers', 'Deed of the house', {text: 'Grey folder'}),
+        ]);
+        expect(record.family.papers.map((n) => n.title)).toEqual(['Deed of the house', 'Passport']);
+        expect(record.family.call).toEqual([
+            note('b', 'call', 'Youssef', {text: 'My brother', phone: '06 12'}),
+        ]);
+        expect(record.family.money).toEqual([]);
+        expect(record.forFamily).toBe(true);
+    });
+
+    it('takes a removed line off, and says when nothing is left', () => {
+        const record = view([note('a', 'dues', 'Fasting'), note('a', 'dues', 'Fasting', {gone: true})]);
+        expect(record.family.dues).toEqual([]);
+        expect(record.forFamily).toBe(false);
+        expect(record.written).toBe(2);
+    });
+
+    it('is never counted as money, and counts as a change since the last export', () => {
+        const record = view([
+            person('k'),
+            move('k', 'gave', '5', 'MAD'),
+            {type: 'export', date: '2026-12-03', covers: 2},
+            note('a', 'money', 'Bank'),
+        ]);
+        expect(record.entries).toHaveLength(1);
+        expect(record.ledger.balances).toHaveLength(1);
+        expect(record.exported?.since).toBe(1);
+    });
+
+    it('sees a full card or account number, however it is spaced, and lets short numbers be', () => {
+        expect(holdsSecret('Card 4539 1488 0343 6467')).toBe(true);
+        expect(holdsSecret('4539-1488-0343-6467')).toBe(true);
+        expect(holdsSecret('RIB 011780000012345678901234')).toBe(true);
+        expect(holdsSecret('بطاقة ٤٥٣٩١٤٨٨٠٣٤٣٦٤٦٧')).toBe(true);
+        expect(holdsSecret('Account ending 4821')).toBe(false);
+        expect(holdsSecret('Agdal branch, 05 37 00 00 00')).toBe(false);
+        expect(holdsSecret('Opened in 2019, ending 4821, box 12')).toBe(false);
     });
 });

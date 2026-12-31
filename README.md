@@ -29,7 +29,7 @@ npm run check        # everything, before every commit
 3. translations (every language has every text, every text is used)
 4. unit tests with coverage (90% of `src/lib` at least)
 5. production build
-6. size budget (250 KB of JavaScript and CSS)
+6. size budget (300 KB of JavaScript and CSS)
 7. browser tests on the build: phone and Arabic phone. Every test fails if the app tries to reach the
    network. Accessibility (axe) is checked in light and dark.
 

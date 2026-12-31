@@ -89,8 +89,11 @@ function check(apk) {
         problems.push(`package is ${pkg}, expected ${APP_ID}`);
 
     // The screens are made for a phone held upright: 1 is "portrait" in the built manifest.
-    const tree = spawnSync(tool, ['dump', 'xmltree', '--file', 'AndroidManifest.xml', apk], {encoding: 'utf8'});
-    if (!/screenOrientation\([^)]*\)=1\b/.test(tree.stdout || '')) problems.push('the app is not held upright');
+    const tree = spawnSync(tool, ['dump', 'xmltree', '--file', 'AndroidManifest.xml', apk], {
+        encoding: 'utf8',
+    });
+    if (!/screenOrientation\([^)]*\)=1\b/.test(tree.stdout || ''))
+        problems.push('the app is not held upright');
 
     const files = unzipSync(new Uint8Array(fs.readFileSync(apk)), {filter: (f) => f.name.endsWith('.dex')});
     if (!Object.keys(files).length) problems.push('no code found inside');
@@ -119,7 +122,12 @@ const report = (what, problems, good) => {
 for (const apk of APKS) {
     const name = path.relative(ROOT, apk);
     if (!fs.existsSync(apk)) report(name, ['not found. Run `npm run android:build` first.'], '');
-    else report(name, check(apk), 'no INTERNET, no permission but the fingerprint, no trackers, upright only.');
+    else
+        report(
+            name,
+            check(apk),
+            'no INTERNET, no permission but the fingerprint, no trackers, upright only.',
+        );
 }
 for (const file of ['backup_rules.xml', 'data_extraction_rules.xml']) {
     const rules = fs.readFileSync(path.join(RES, file), 'utf8').matchAll(/<(include|exclude)\b([^>]*)>/g);

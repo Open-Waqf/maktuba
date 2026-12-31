@@ -42,8 +42,36 @@ export interface Exported {
     readonly covers: number;
 }
 
-/** One thing the owner did. A later change to the same person replaces the earlier one. */
-export type Change = Person | Entry | Cancellation | Owner | Exported;
+/** The four parts of what the family must find, in the order they are shown. */
+export const PARTS = ['call', 'papers', 'money', 'dues'] as const;
+export type Part = (typeof PARTS)[number];
+
+/**
+ * One line of what the family must find: a person to call, or a note. Like a person, every change
+ * carries all of it and replaces the one before. Nothing in it is ever counted.
+ */
+export interface Note {
+    readonly type: 'note';
+    readonly id: string;
+    readonly part: Part;
+    /** The name of the person to call, or the title of the note. */
+    readonly title: string;
+    /** Who this person is, or the details of the note. */
+    readonly text?: string;
+    /** Only for a person to call. As typed. */
+    readonly phone?: string;
+    /** The owner took it off the page. It stays in the record's history. */
+    readonly gone?: true;
+}
+
+/** One thing the owner did. A later change to the same person or note replaces the earlier one. */
+export type Change = Person | Entry | Cancellation | Owner | Exported | Note;
+
+/**
+ * Whether a text holds what must never be written here: a long run of digits, such as a full card
+ * or account number. Single spaces and dashes inside the run do not hide it.
+ */
+export const holdsSecret = (text: string): boolean => /(?:\d[ -]?){12,}/.test(latinDigits(text));
 
 export interface RecordView {
     readonly people: ReadonlyMap<string, Person>;
@@ -58,24 +86,35 @@ export interface RecordView {
     readonly written: number;
     /** The last page exported, and what the owner changed since. */
     readonly exported: {readonly date: string; readonly since: number} | null;
+    /** What the family must find, part by part, in the order it was written. */
+    readonly family: Readonly<Record<Part, readonly Note[]>>;
+    /** Whether anything is written for the family. */
+    readonly forFamily: boolean;
 }
 
 export function view(changes: readonly Change[]): RecordView {
     const people = new Map<string, Person>();
     const entries: Entry[] = [];
     const cancelled = new Set<string>();
+    const notes = new Map<string, Note>();
     let owner = '';
     let last: Exported | null = null;
     for (const c of changes) {
         if (c.type === 'person') people.set(c.id, c);
         else if (c.type === 'cancellation') cancelled.add(c.cancels);
         else if (c.type === 'owner') owner = c.name;
+        else if (c.type === 'note') notes.set(c.id, c);
         // A slow printer can finish an older page after a newer one.
         else if (c.type === 'export') last = last && last.covers > c.covers ? last : c;
         else entries.push(c);
     }
     const newest = new Map<string, number>();
     for (const [i, e] of entries.entries()) newest.set(e.person, i);
+    const kept = [...notes.values()].filter((n) => !n.gone);
+    const family = Object.fromEntries(PARTS.map((p) => [p, kept.filter((n) => n.part === p)])) as Record<
+        Part,
+        Note[]
+    >;
     const recent = [...people.values()].sort((a, b) => (newest.get(b.id) ?? -1) - (newest.get(a.id) ?? -1));
     return {
         people,
@@ -86,6 +125,8 @@ export function view(changes: readonly Change[]): RecordView {
         owner,
         written: changes.length,
         exported: last && {date: last.date, since: changesSince(changes, last.covers)},
+        family,
+        forFamily: kept.length > 0,
     };
 }
 

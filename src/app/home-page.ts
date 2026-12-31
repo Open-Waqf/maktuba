@@ -3,11 +3,14 @@ import {customElement, property, query} from 'lit/decorators.js';
 import {dayFull, dayText} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatMoney} from '../lib/money/amount';
-import {exportLine} from '../lib/page';
+import {exportLine, PART_TITLE} from '../lib/page';
 import {
+    dialable,
     GROUPS,
     type Group,
     namesakes,
+    PARTS,
+    type Part,
     type Person,
     type RecordView,
     type Row,
@@ -15,7 +18,7 @@ import {
     settledOf,
 } from '../lib/record';
 import {isolate, moneyText, unreadSentence} from '../lib/sentences';
-import type {CopyState} from './native';
+import {type CopyState, dial} from './native';
 import type {Health, KeyStatus} from './record-store';
 import {
     type Add,
@@ -24,6 +27,7 @@ import {
     forwardIcon,
     gearIcon,
     LocalizedElement,
+    phoneIcon,
     plusIcon,
     type Saved,
     savedLine,
@@ -119,6 +123,57 @@ export class HomePage extends LocalizedElement {
             .copy + .export {
                 margin-top: 8px;
             }
+            .tabs {
+                display: flex;
+                margin: 0 0 12px;
+                overflow: hidden;
+                border: 1.5px solid var(--accent);
+                border-radius: var(--round-m);
+            }
+            .tabs button {
+                flex: 1;
+                min-height: 44px;
+                padding: 8px 4px;
+                border: 0;
+                background: none;
+                color: var(--accent);
+                font-size: var(--size-s);
+                font-weight: 600;
+            }
+            .tabs button[aria-selected='true'] {
+                background: var(--accent);
+                color: var(--on-accent);
+            }
+            .intro h2 {
+                margin: 10px 0 8px;
+                font-size: var(--size-xl);
+                line-height: 1.25;
+            }
+            .intro p {
+                margin: 0 0 10px;
+            }
+            .scholar {
+                margin: 8px 4px 0;
+                color: var(--muted);
+                font-size: var(--size-s);
+            }
+            a.round {
+                color: var(--accent);
+            }
+            .more {
+                color: var(--accent);
+                font-weight: 600;
+            }
+            .pdf {
+                margin-top: 16px;
+                border: 1px solid var(--line);
+                border-radius: var(--round-m);
+                background: var(--card);
+            }
+            .open:disabled {
+                color: inherit;
+                opacity: 1;
+            }
             .have {
                 width: 100%;
                 margin-top: 4px;
@@ -212,6 +267,8 @@ export class HomePage extends LocalizedElement {
     @property({attribute: false}) restored: string | null = null;
     /** Another phone continues this record: the day up to which this one shows it. */
     @property({attribute: false}) readOnly: string | null = null;
+    /** Which half of the record is shown. Kept above, so it survives a visit to a note. */
+    @property() tab: 'debts' | 'family' = 'debts';
     /** The list of settled people is unfolded. Kept above, so it survives a visit to a person. */
     @property({type: Boolean}) unfolded = false;
     @query('dialog') private sheet!: HTMLDialogElement;
@@ -410,6 +467,106 @@ export class HomePage extends LocalizedElement {
         </section>`;
     }
 
+    private tabs() {
+        const one = (tab: 'debts' | 'family') =>
+            html`<button
+                role="tab"
+                id="tab-${tab}"
+                data-testid="tab-${tab}"
+                aria-selected=${this.tab === tab ? 'true' : 'false'}
+                @click=${() => this.tell('mk-tab', tab)}
+            >
+                ${t(tab === 'debts' ? 'tab.debts' : 'tab.family')}
+            </button>`;
+        return html`<div class="tabs" role="tablist">${one('debts')} ${one('family')}</div>`;
+    }
+
+    /** What the family must find: four parts, each with its lines and one line to add. */
+    private family() {
+        const {family, forFamily} = this.record;
+        const canWrite = !this.readOnly;
+        const part = (p: Part) => {
+            const notes = family[p];
+            if (!notes.length && !canWrite) return nothing;
+            const add = canWrite
+                ? html`<li>
+                      <button
+                          class="item more"
+                          id="add-${p}"
+                          data-testid="add-${p}"
+                          @click=${() => this.tell('mk-note', {part: p, old: null})}
+                      >
+                          + ${forFamily ? t(p === 'call' ? 'family.add_person' : 'family.add_note') : t(PART_TITLE[p])}
+                      </button>
+                  </li>`
+                : nothing;
+            const rows = notes.map((n) => {
+                const number = p === 'call' ? dialable(n.phone) : '';
+                const phone = p === 'call' ? n.phone : '';
+                return html`<li>
+                    <div class="item" data-testid="note-${p}">
+                        <button
+                            class="open"
+                            data-testid="open-note"
+                            ?disabled=${!canWrite}
+                            @click=${() => this.tell('mk-note', {part: p, old: n})}
+                        >
+                            <span class="main">
+                                <bdi>${n.title}</bdi>
+                                ${
+                                    n.text || phone
+                                        ? html`<small>
+                                              ${n.text ? html`<bdi>${n.text}</bdi>` : nothing} ${n.text && phone ? '·' : nothing}
+                                              ${phone ? html`<bdi dir="ltr">${phone}</bdi>` : nothing}
+                                          </small>`
+                                        : nothing
+                                }
+                            </span>
+                        </button>
+                        ${
+                            number
+                                ? html`<a
+                                      class="round"
+                                      data-testid="call-note"
+                                      href="tel:${number}"
+                                      aria-label=${t('about.call')}
+                                      @click=${(e: Event) => dial(e, number)}
+                                  >
+                                      ${phoneIcon}
+                                  </a>`
+                                : nothing
+                        }
+                    </div>
+                </li>`;
+            });
+            if (!forFamily) return add;
+            return html`<section id="part-${p}" data-testid="part-${p}">
+                <div class="group"><h2 class="label">${t(PART_TITLE[p])}</h2></div>
+                <ul class="list">
+                    ${rows} ${add}
+                </ul>
+                ${p === 'dues' && notes.length ? html`<p class="scholar">${t('family.scholar')}</p>` : nothing}
+            </section>`;
+        };
+        if (!forFamily)
+            return html`<div class="intro">
+                <h2 id="family-title" data-testid="family-title">${t('family.title')}</h2>
+                <p>${t('family.intro')}</p>
+                <p class="scholar">${t('family.part_of')}</p>
+                <ul class="list">
+                    ${PARTS.map(part)}
+                </ul>
+            </div>`;
+        return html`${PARTS.map(part)}
+            <button class="item pdf" id="family-pdf" data-testid="family-pdf" @click=${() => this.tell('mk-export')}>
+                <span class="main">
+                    ${t('family.pdf')}
+                    <small>${t('family.pdf_what')}</small>
+                </span>
+                <span class="flip">${forwardIcon}</span>
+            </button>`;
+    }
+
     /** The record cannot be shown: say why, and offer nothing that would write. */
     private stopped(problem: 'unreadable' | 'newer') {
         return html`
@@ -446,27 +603,30 @@ export class HomePage extends LocalizedElement {
                 ${this.gear()}
             </header>
             <div class="body">
+                ${this.tabs()}
                 ${
-                    empty
-                        ? html`<div class="empty">
+                    this.tab === 'family'
+                        ? html`${this.restoreLines()} ${this.copyLines()} ${this.family()}`
+                        : empty
+                          ? html`<div class="empty">
                               <div>
                                   <h2 id="home-empty" data-testid="home-empty">${t('home.empty_title')}</h2>
                                   <p>${t('home.empty_hint')}</p>
                               </div>
                           </div>`
-                        : html`${
-                              unread
-                                  ? html`<p class="problem unread" role="alert" id="record-unread" data-testid="record-unread">
+                          : html`${
+                                unread
+                                    ? html`<p class="problem unread" role="alert" id="record-unread" data-testid="record-unread">
                                         ${unreadSentence(unread)}
                                     </p>`
-                                  : nothing
-                          }
+                                    : nothing
+                            }
                           ${this.restoreLines()} ${this.copyLines()} ${this.keyLine()} ${this.exportLine()} ${GROUPS.map((g) => this.group(g))} ${this.settled()}`
                 }
             </div>
             ${savedLine(this.saved, (entry) => this.tell('mk-correct', entry))}
             ${
-                this.readOnly
+                this.readOnly || this.tab === 'family'
                     ? nothing
                     : html`<div class="foot">
                           <button class="btn" id="add" data-testid="add" @click=${() => this.tell<Add>('mk-add', {})}>

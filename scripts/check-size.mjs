@@ -13,7 +13,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
 
-const BUDGET_KB = 250;
+// Raised from 250 for stage 2 (what the family must find), agreed by the owner on 31 December 2026.
+const BUDGET_KB = 300;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');

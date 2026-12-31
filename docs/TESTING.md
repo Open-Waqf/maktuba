@@ -208,3 +208,10 @@ three files in English and Arabic.
 The app is held upright on a phone (`android:screenOrientation="portrait"`). `npm run check:android` reads the built
 app to prove it. Android ignores this on tablets and folded-out screens: there the app follows the device, and those
 screens were not tested.
+
+## What the family must find
+
+`tests/unit/record.test.ts` and `tests/unit/page.test.ts`: the lines of each part, a changed and a removed line, the
+guard against a full card or account number, and the page. `tests/e2e/family.spec.ts`: the tab, the four parts,
+changing and removing a line, the guard, a person taken from the record, a save that fails, the whole record on one
+page in English and Arabic, and a phone the record has left.

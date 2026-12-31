@@ -32,6 +32,7 @@ const TYPES: ReadonlySet<string> = new Set<Change['type']>([
     'cancellation',
     'owner',
     'export',
+    'note',
 ]);
 
 export interface Head {

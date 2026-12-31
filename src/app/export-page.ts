@@ -2,7 +2,7 @@ import {css, html, nothing} from 'lit';
 import {customElement, property, query, state} from 'lit/decorators.js';
 import {dayFull, today} from '../lib/day';
 import {getLocale, t} from '../lib/i18n';
-import {type PageGroup, pageGroups, printable} from '../lib/page';
+import {type PageGroup, pageFamily, pageGroups, printable} from '../lib/page';
 import type {RecordView} from '../lib/record';
 import {cleanName, NAME_MAX} from '../lib/search';
 import {isolate} from '../lib/sentences';
@@ -102,6 +102,13 @@ export class ExportPage extends LocalizedElement {
             .owner .quiet {
                 padding: 0;
             }
+            .says {
+                flex: none;
+                margin: 0;
+                padding: 0 16px 8px;
+                color: var(--muted);
+                font-size: var(--size-s);
+            }
             .viewer {
                 flex: 1 0 auto;
                 padding: 14px;
@@ -184,12 +191,13 @@ export class ExportPage extends LocalizedElement {
     private group({title, lines}: PageGroup) {
         return html`<h3>${title}</h3>
             <ul>
-                ${lines.map((l) => html`<li><span>${l.text}</span><span class="sum">${l.amount}</span></li>`)}
+                ${lines.map((l) => html`<li><span>${l.text}</span>${l.amount ? html`<span class="sum">${l.amount}</span>` : nothing}</li>`)}
             </ul>`;
     }
 
     render() {
-        const groups = pageGroups(this.record);
+        const family = pageFamily(this.record);
+        const groups = [...pageGroups(this.record), ...family];
         const {result} = this;
         return html`
             <header>
@@ -202,10 +210,12 @@ export class ExportPage extends LocalizedElement {
                 >
                     <span class="flip">${backIcon}</span>
                 </button>
-                <h1>${t('export.title')}</h1>
+                <h1>${t(family.length ? 'family.pdf' : 'export.title')}</h1>
             </header>
             <div class="body">
-                <p class="hint" id="export-what" data-testid="export-what">${t('export.what')}</p>
+                <p class="says" id="export-what" data-testid="export-what">
+                    ${t(family.length ? 'family.pdf_what' : 'export.what')}
+                </p>
                 <div class="owner">${this.name()}</div>
                 <div class="viewer">
                     <div class="paper" id="page" data-testid="page">

@@ -1,8 +1,8 @@
 import {afterEach, describe, expect, it} from 'vitest';
 import {parseAmount} from '../../src/lib/money/amount';
 import type {Movement} from '../../src/lib/money/entry';
-import {exportLine, pageGroups, printable} from '../../src/lib/page';
-import {type Change, type Exported, type Person, settleDoubts, view} from '../../src/lib/record';
+import {exportLine, pageFamily, pageGroups, printable} from '../../src/lib/page';
+import {type Change, type Exported, type Note, type Person, settleDoubts, view} from '../../src/lib/record';
 import {useLocale} from './support/locale';
 
 let n = 0;
@@ -157,5 +157,46 @@ describe('the last export', () => {
         expect(said(4)).toContain('· 4 تغييرات');
         expect(said(11)).toContain('· 11 تغييرًا');
         expect(said(100)).toContain('· 100 تغيير');
+    });
+});
+
+describe('what the family must find, on the page', () => {
+    const note = (id: string, part: Note['part'], title: string, more: Partial<Note> = {}): Note => ({
+        type: 'note',
+        id,
+        part,
+        title,
+        ...more,
+    });
+    const family = (changes: Change[]) =>
+        pageFamily(view(changes)).map(({title, lines}) => [bare(title), ...lines.map((l) => bare(l.text))]);
+    afterEach(() => useLocale('en'));
+
+    it('writes each part that has something, in order, and leaves the others out', () => {
+        useLocale('en');
+        expect(
+            family([
+                note('p', 'papers', 'Deed of the house', {text: 'Grey folder, top shelf'}),
+                note('c', 'call', 'Youssef', {text: 'My brother', phone: '06 12 34 56 78'}),
+                note('d', 'dues', 'Fasting', {text: '12 days of Ramadan 2019'}),
+                note('x', 'money', 'Old account', {gone: true}),
+            ]),
+        ).toEqual([
+            ['Who to call first', 'Youssef, My brother, 06 12 34 56 78'],
+            ['Where the papers are', 'Deed of the house: Grey folder, top shelf'],
+            [
+                'What I have not fulfilled yet',
+                'Fasting: 12 days of Ramadan 2019',
+                'A scholar should be asked what the family must do about these.',
+            ],
+        ]);
+        expect(family([])).toEqual([]);
+    });
+
+    it('reads in Arabic, with the phone number left to right', () => {
+        useLocale('ar');
+        const [part] = pageFamily(view([note('c', 'call', 'يوسف', {text: 'أخي', phone: '06 12'})]));
+        expect(part?.title).toBe('من يُتَّصل به أولًا');
+        expect(part?.lines[0]?.text).toBe('\u2068يوسف\u2069، \u2068أخي\u2069، \u206606\u00a012\u2069');
     });
 });

@@ -35,6 +35,10 @@ Maktuba is being built. This page describes what the current version does, and g
   copy. It then only shows the record and no longer writes.
 - **Not finished.** The format and the way back were reviewed once and corrected. The full rehearsal is still to come. Only the test app (Maktuba Dev) saves: use
   invented data only. Any other build refuses to save entries.
+- **What is for your family** (who to call first, where the papers are, where the money is, what you have not
+  fulfilled yet) is typed by you and kept in the same encrypted record. Nothing in it is counted or sent. Where the
+  money is, the app refuses a long run of digits, such as a full card or account number. It cannot know a password
+  from another word: do not write one. These lines are on the page you print, which is not encrypted.
 - **Phone numbers** are typed by you. The app does not read your contacts, and never calls: the phone button opens
   your phone's own dialler with the number, and you decide.
 - **A statement** is sent only by you: the app shows the text, then opens your phone's own share menu, where you choose

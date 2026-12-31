@@ -16,9 +16,13 @@ every run.
 | For each change: its length, then a nonce (12), then the change encrypted with its tag (16) | 4 + length | only the length |
 | Seal: a nonce (12) and a tag (16) | 28 | no |
 
-A change is one thing the owner did (a person, an entry, a cancellation, a forgiven debt, the owner's name, an export),
+A change is one thing the owner did (a person, an entry, a cancellation, a forgiven debt, the owner's name, an export,
+a line of what the family must find),
 as JSON, together with the moment it was written. The list only grows: nothing in it is ever changed. Numbers are
 written with the high byte first.
+
+A kind of change that a version does not know is kept in the file as it is and counted as not read. So a new kind
+can be added without a new format number, and an older version never loses it.
 
 ## How it is protected
 

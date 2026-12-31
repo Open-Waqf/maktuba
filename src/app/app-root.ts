@@ -3,7 +3,7 @@ import {customElement, query, state} from 'lit/decorators.js';
 import {dayFull} from '../lib/day';
 import {getLocale, t} from '../lib/i18n';
 import {decimalsOf} from '../lib/money/currencies';
-import {type Change, type Person, settleDoubts, view} from '../lib/record';
+import {type Change, type Note, type Part, type Person, settleDoubts, view} from '../lib/record';
 import type {CopyFolder, CopyPage} from './copy-page';
 import './copy-page';
 import type {EntryPage} from './entry-page';
@@ -28,7 +28,9 @@ import type {PersonPage} from './person-page';
 import './person-page';
 import type {StatementPage} from './statement-page';
 import './statement-page';
+import type {NotePage} from './note-page';
 import type {LanguagePage, SettingsPage} from './settings-page';
+import './note-page';
 import './settings-page';
 import type {TotalsPage} from './totals-page';
 import './totals-page';
@@ -133,6 +135,10 @@ export class AppRoot extends LocalizedElement {
     /** Why the photo of the printed key taken last did not check it. */
     @state() private photo: 'none' | 'other' | 'failed' | 'not_saved' | null = null;
     private shooting = false;
+    /** Which half of the record home shows. */
+    @state() private tab: 'debts' | 'family' = 'debts';
+    /** The line for the family being written: a new one in a part, or an old one. */
+    @state() private noting: {part: Part; old: Note | null} | null = null;
     /** The copy outside the phone. Null where there is none to speak of (a browser). */
     @state() private copy: CopyState | null = null;
     /** The folder screen is open, or a copy is being tried. */
@@ -181,6 +187,7 @@ export class AppRoot extends LocalizedElement {
     @query('mk-person-page') private page!: PersonPage | null;
     @query('mk-person-form') private form!: PersonForm | null;
     @query('mk-entry') private entry!: EntryPage | null;
+    @query('mk-note') private note!: NotePage | null;
     @query('mk-forgive') private forgive!: ForgivePage | null;
     @query('mk-export') private exporter!: ExportPage | null;
     @query('mk-totals') private totals!: TotalsPage | null;
@@ -486,6 +493,10 @@ export class AppRoot extends LocalizedElement {
                 this.statement.back();
                 return true;
             }
+            if (this.note) {
+                this.note.back();
+                return true;
+            }
             if (this.form) {
                 this.form.back();
                 return true;
@@ -524,6 +535,12 @@ export class AppRoot extends LocalizedElement {
         if (this.refuse()) return;
         if (this.saving || !(await this.store([e.detail]))) return;
         this.editing = null;
+    }
+
+    private async keepNote(e: CustomEvent<Change[]>) {
+        if (this.saving || !this.noting || !(await this.store(e.detail))) return;
+        this.noting = null;
+        void this.scrollBack();
     }
 
     private async keep(e: CustomEvent<Change[]>) {
@@ -700,6 +717,19 @@ export class AppRoot extends LocalizedElement {
                 @mk-copy-send=${() => void sendRecord()}
                 @mk-close=${this.closePanel}
             ></mk-settings>`;
+        if (this.noting)
+            return html`<mk-note
+                .record=${record}
+                .kind=${this.noting.part}
+                .old=${this.noting.old}
+                .failed=${this.failed}
+                @mk-close=${() => {
+                    this.noting = null;
+                    this.failed = false;
+                    void this.scrollBack();
+                }}
+                @mk-save=${this.keepNote}
+            ></mk-note>`;
         if (writing)
             return html`<mk-entry
                 .record=${record}
@@ -796,6 +826,17 @@ export class AppRoot extends LocalizedElement {
             .health=${this.health}
             .keyStatus=${this.keyStatus}
             .copy=${this.copy}
+            .tab=${this.tab}
+            @mk-tab=${(e: CustomEvent<'debts' | 'family'>) => {
+                this.tab = e.detail;
+            }}
+            @mk-note=${(e: CustomEvent<{part: Part; old: Note | null}>) => {
+                if (this.refuse()) return;
+                this.remember();
+                this.saved = null;
+                this.failed = false;
+                this.noting = e.detail;
+            }}
             .copying=${this.copying}
             .canRestore=${this.back.empty}
             .restored=${this.restored}
