@@ -63,6 +63,7 @@ test('correcting: filled in, one new line, the old one struck through', async ({
     await write(page, 'Karim', {way: 'received', amount: '1250.50'});
     await openPerson(page, 'Karim');
     await page.getByTestId('line').first().click();
+    await page.getByTestId('entry-correct').click();
     await expect(page.getByRole('heading', {name: 'Correct the entry'})).toBeVisible();
     await expect(page.getByTestId('way-received')).toBeChecked();
     expect(bare(await page.getByTestId('amount').inputValue())).toBe('1 250.50');
@@ -106,6 +107,7 @@ test('correcting keeps the day, how and the note, and can empty them', async ({p
     const line = page.getByTestId('line').filter({hasText: 'for the car'});
     expect(bare(await line.innerText())).toBe('Lent 7 EUR 12 Oct · transfer · for the car');
     await line.click();
+    await page.getByTestId('entry-correct').click();
     await expect(page.getByTestId('note')).toHaveValue('for the car');
     await expect(page.getByTestId('date')).toHaveValue('2025-10-12');
     await expect(page.getByTestId('means-transfer')).toHaveAttribute('aria-pressed', 'true');
@@ -123,6 +125,7 @@ test('an entry written for the wrong person moves, and both effects are said', a
     await write(page, 'Samir', {amount: '1'});
     await openPerson(page, 'Karim');
     await page.getByTestId('line').click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('change-person').click();
     await page.getByTestId('person').filter({hasText: 'Samir'}).click();
     expect(await read(page, 'after')).toBe('After saving: Samir owes you 6 EUR Now: Samir owes you 1 EUR');
@@ -143,6 +146,7 @@ test('cancelling: asks, says the result, and the line stays', async ({page}) => 
     await write(page, 'Karim', {way: 'received', amount: '200'});
     await openPerson(page, 'Karim');
     await page.getByTestId('line').first().click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('cancel').click();
     expect(await read(page, 'cancel-after')).toBe(
         'After: Karim owes you 300 EUR Now: Karim owes you 100 EUR',
@@ -242,9 +246,11 @@ test('closing a correction asks only when something was changed', async ({page})
     await write(page, 'Karim', {amount: '5'});
     await openPerson(page, 'Karim');
     await page.getByTestId('line').click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('entry-close').click();
     await expect(page.getByTestId('person-name')).toBeVisible();
     await page.getByTestId('line').click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('way-received').check();
     await page.getByTestId('entry-close').click();
     await page.getByTestId('discard').click();
@@ -261,6 +267,7 @@ test('a cancellation that cannot be saved says so and changes nothing', async ({
         };
     });
     await page.getByTestId('line').click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('cancel').click();
     await page.getByTestId('cancel-yes').click();
     await expect(page.getByTestId('failed')).toBeVisible();
@@ -282,6 +289,7 @@ test('a long history comes back to the same place after a correction', async ({p
     const top = async () => Math.round((await line.boundingBox())?.y ?? -1);
     const before = await top();
     await line.click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('entry-close').click();
     await expect.poll(top).toBe(before);
 });
@@ -296,6 +304,7 @@ test('Android Back: sheet, form, page, home, then out', async ({page}) => {
     await pressBack(page);
     await expect(page.getByTestId('which-sheet')).toBeHidden();
     await page.getByTestId('line').first().click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('cancel').click();
     await pressBack(page);
     await expect(page.getByTestId('cancel-sheet')).toBeHidden();
@@ -342,6 +351,8 @@ for (const theme of ['light', 'dark'] as const) {
         await expectAccessible(page);
         await page.getByTestId('entry-close').click();
         await page.getByTestId('line').first().click();
+        await expectAccessible(page);
+        await page.getByTestId('entry-correct').click();
         await expectAccessible(page);
         await page.getByTestId('cancel').click();
         await expectAccessible(page);

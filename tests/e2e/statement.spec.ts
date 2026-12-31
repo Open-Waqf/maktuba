@@ -58,6 +58,7 @@ test('notes are off, the agreement is on, and both can be switched', async ({pag
     await page.getByTestId('text').fill('In June');
     await page.getByTestId('form-save').click();
     await page.getByTestId('line').click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('more').click();
     await page.getByTestId('note').fill('for the car');
     await page.getByTestId('save').click();
@@ -95,6 +96,7 @@ test('nothing to tell: no statement', async ({page}) => {
     await write(page, 'Karim', {amount: '5'});
     await openPerson(page, 'Karim');
     await page.getByTestId('line').click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('cancel').click();
     await page.getByTestId('cancel-yes').click();
     await expect(page.getByTestId('line')).toHaveCount(1);

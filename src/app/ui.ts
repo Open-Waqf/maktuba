@@ -45,10 +45,11 @@ export const gearIcon = icon(
 );
 export const checkIcon = icon(svg`<path d="M5 12.5l4.5 4.5L19 7.5" />`);
 
-/** Sent with "mk-add": the person when already known, and the balance to pay in full. */
+/** Sent with "mk-add": the person when already known, and the balance to pay in full or the entry to write again. */
 export interface Add {
     readonly person?: Person;
     readonly full?: Balance;
+    readonly like?: Movement;
 }
 
 /** What the last tap on Save did. The entry is the one that "Correct" opens; a forgiven debt has none. */

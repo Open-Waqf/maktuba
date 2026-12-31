@@ -77,11 +77,12 @@ const AWAY_MS = 60_000;
 /** A screen about the key or the copy, over home. */
 type Panel = 'settings' | 'language' | 'folder' | 'import' | 'key' | 'sheet' | 'check' | 'copy' | 'restore';
 
-/** The entry being written: with this person or none yet, correcting one, or closing a balance. */
+/** The entry being written: with this person or none yet, correcting one, closing a balance, or writing one again. */
 interface Writing {
     readonly person: Person | null;
     readonly old: Movement | null;
     readonly full: Balance | null;
+    readonly like: Movement | null;
 }
 
 @customElement('mk-app')
@@ -624,7 +625,7 @@ export class AppRoot extends LocalizedElement {
         this.remember();
         this.saved = null;
         this.failed = false;
-        this.writing = {person: null, old: null, full: null, ...writing};
+        this.writing = {person: null, old: null, full: null, like: null, ...writing};
     }
 
     private edit(e: CustomEvent<'about' | 'agreed'>) {
@@ -763,6 +764,7 @@ export class AppRoot extends LocalizedElement {
                 .person=${writing.person}
                 .old=${writing.old}
                 .full=${writing.full}
+                .like=${writing.like}
                 .phoneCurrency=${this.phoneCurrency}
                 .failed=${this.failed}
                 @mk-close=${this.stopWriting}

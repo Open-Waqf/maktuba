@@ -231,6 +231,17 @@ export function historyOf(record: RecordView, person: string): Array<{month: str
     return months;
 }
 
+/** The latest entry with this person that still counts, to write the same again. */
+export function lastWith(record: RecordView, person: string): Movement | null {
+    const {lines} = record.ledger;
+    for (let i = lines.length - 1; i >= 0; i--) {
+        const line = lines[i];
+        if (line && !line.struck && line.entry.type === 'movement' && line.entry.person === person)
+            return line.entry;
+    }
+    return null;
+}
+
 /**
  * The debts with this person that money going this way pays back. When an entry is being corrected,
  * they are counted without it, and the debt it paid stays in the list even if nothing is left of it.

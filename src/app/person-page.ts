@@ -3,7 +3,7 @@ import {customElement, property, query, state} from 'lit/decorators.js';
 import {dayInMonth, dayText, monthText} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatMoney} from '../lib/money/amount';
-import type {Forgiveness} from '../lib/money/entry';
+import type {Forgiveness, Movement} from '../lib/money/entry';
 import {type Balance, isFinal, type Line, type Word} from '../lib/money/ledger';
 import {
     type Change,
@@ -145,6 +145,9 @@ export class PersonPage extends LocalizedElement {
     @state() private choosing: 'pay' | 'forgive' | 'forgiven' = 'pay';
     /** The line "forgiven by them" that was tapped. */
     @state() private wrong: Forgiveness | null = null;
+    /** The entry that was tapped: write it again, or correct it. */
+    @state() private tapped: Movement | null = null;
+    @query('#entry-sheet') private entrySheet!: HTMLDialogElement | null;
     @query('#which-sheet') private sheet!: HTMLDialogElement | null;
     @query('#cancel-sheet') private cancelSheet!: HTMLDialogElement | null;
     @query('#doubtful-sheet') private doubtfulSheet!: HTMLDialogElement;
@@ -152,6 +155,7 @@ export class PersonPage extends LocalizedElement {
     /** Back closes the list of balances, then the page. */
     back(): void {
         if (this.sheet?.open) this.sheet.close();
+        else if (this.entrySheet?.open) this.entrySheet.close();
         else if (this.cancelSheet?.open) this.cancelSheet.close();
         else if (this.doubtfulSheet.open) this.doubtfulSheet.close();
         else this.tell('mk-close');
@@ -186,6 +190,53 @@ export class PersonPage extends LocalizedElement {
         this.wrong = entry;
         await this.updateComplete;
         this.cancelSheet?.showModal();
+    }
+
+    private async askEntry(entry: Movement) {
+        this.tapped = entry;
+        await this.updateComplete;
+        this.entrySheet?.showModal();
+    }
+
+    /** What to do with the entry that was tapped. A tap outside closes it, like back. */
+    private asking(entry: Movement) {
+        const details = [dayText(entry.date, getLocale())];
+        if (entry.means)
+            details.push(t(entry.means === 'cash' ? 'entry.cash' : 'entry.transfer').toLowerCase());
+        const go = (then: () => void) => () => {
+            this.entrySheet?.close();
+            then();
+        };
+        return html`<dialog
+            id="entry-sheet"
+            aria-labelledby="entry-sheet-title"
+            data-testid="entry-sheet"
+            @click=${(e: MouseEvent) => {
+                const sheet = e.currentTarget as HTMLDialogElement;
+                if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) sheet.close();
+            }}
+        >
+            <h2 id="entry-sheet-title">
+                ${t(entry.way === 'gave' ? 'entry.gave' : 'entry.received')} ${moneyText(entry.amount)}
+            </h2>
+            <p>${details.join(' · ')}${entry.note ? html` · <bdi>${entry.note}</bdi>` : nothing}</p>
+            <button
+                class="btn"
+                id="entry-again"
+                data-testid="entry-again"
+                @click=${go(() => this.tell<Add>('mk-add', {person: this.person, like: entry}))}
+            >
+                ${t('person.again')}
+            </button>
+            <button
+                class="btn ghost"
+                id="entry-correct"
+                data-testid="entry-correct"
+                @click=${go(() => this.tell('mk-correct', entry))}
+            >
+                ${t('correct.title')}
+            </button>
+        </dialog>`;
     }
 
     private cancelling({id, person, amount}: Forgiveness) {
@@ -312,7 +363,7 @@ export class PersonPage extends LocalizedElement {
                     : html`<button
                           class="item line"
                           data-testid="line"
-                          @click=${() => (entry.type === 'movement' ? this.tell('mk-correct', entry) : void this.askCancel(entry))}
+                          @click=${() => (entry.type === 'movement' ? void this.askEntry(entry) : void this.askCancel(entry))}
                       >
                           ${inside}
                       </button>`
@@ -401,6 +452,7 @@ export class PersonPage extends LocalizedElement {
                 ${this.forgiving()}
             </div>
             ${this.wrong ? this.cancelling(this.wrong) : nothing}
+            ${this.tapped ? this.asking(this.tapped) : nothing}
             <dialog id="doubtful-sheet" aria-labelledby="doubtful-title" data-testid="doubtful-sheet">
                 <h2 id="doubtful-title">${t('doubtful.title')}</h2>
                 <p>${t('doubtful.1')}</p>

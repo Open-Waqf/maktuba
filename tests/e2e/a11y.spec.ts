@@ -60,6 +60,7 @@ test('nothing tappable is smaller than 44 px @rtl', async ({page}) => {
     await page.getByTestId('open').click();
     expect(await small()).toEqual([]);
     await page.getByTestId('line').click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('cancel').click();
     expect(await small()).toEqual([]);
 });

@@ -178,6 +178,7 @@ test('correcting: both amounts are there, and both can change', async ({page}) =
     });
     await openPerson(page, 'Youssef');
     await page.getByTestId('line').first().click();
+    await page.getByTestId('entry-correct').click();
     await expect(page.getByTestId('purpose-EUR')).toBeChecked();
     await expect(page.getByTestId('settles')).toHaveValue('100');
     await expect(page.getByText('How much of the')).toContainText('300');
@@ -195,6 +196,7 @@ test('correcting: both amounts are there, and both can change', async ({page}) =
     ]);
     // It was not a repayment after all: both balances are said.
     await page.getByTestId('line').first().click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('purpose-same').check();
     expect(await read(page, 'after')).toContain('You owe Youssef 1 190 MAD');
     expect(await read(page, 'after-old')).toContain('After saving: Youssef owes you 300 EUR');
@@ -214,9 +216,11 @@ test('correcting after the loan was cancelled never turns it into a new debt by 
     });
     await openPerson(page, 'Youssef');
     await page.getByTestId('line').last().click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('cancel').click();
     await page.getByTestId('cancel-yes').click();
     await page.getByTestId('line').first().click();
+    await page.getByTestId('entry-correct').click();
     await expect(page.getByTestId('purpose-EUR')).toBeChecked();
     await page.getByTestId('amount').fill('1090');
     await expect(page.getByTestId('settles-problem')).toHaveText('This is more than the debt.');
@@ -235,6 +239,7 @@ test('cancelling it gives the debt back', async ({page}) => {
     });
     await openPerson(page, 'Youssef');
     await page.getByTestId('line').first().click();
+    await page.getByTestId('entry-correct').click();
     await page.getByTestId('cancel').click();
     expect(await read(page, 'cancel-after')).toBe(
         'After: Youssef owes you 300 EUR Now: Youssef owes you 200 EUR',

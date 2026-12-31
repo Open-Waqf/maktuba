@@ -5,7 +5,14 @@ import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatNumber, isUnclear, parseAmount} from '../lib/money/amount';
 import type {Entry, Kind, Movement, Way} from '../lib/money/entry';
 import {type Balance, type Cancelled, counted, problemWith} from '../lib/money/ledger';
-import {type Change, currenciesUsed, debtsPaidBy, type Person, type RecordView} from '../lib/record';
+import {
+    type Change,
+    currenciesUsed,
+    debtsPaidBy,
+    lastWith,
+    type Person,
+    type RecordView,
+} from '../lib/record';
 import {isolate, moneyText, nothingSentence, sentenceAfter} from '../lib/sentences';
 import './pick-currency';
 import './pick-person';
@@ -13,6 +20,7 @@ import {
     cancelSheet,
     closeIcon,
     downIcon,
+    forwardIcon,
     initial,
     LocalizedElement,
     moneyStyles,
@@ -52,6 +60,32 @@ export class EntryPage extends LocalizedElement {
                 background: var(--soft);
                 color: var(--accent);
                 font-size: var(--size-s);
+            }
+            .again {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                width: 100%;
+                min-height: 48px;
+                margin-bottom: 12px;
+                padding: 8px 12px;
+                border: 0;
+                border-radius: var(--round-m);
+                background: var(--soft);
+                color: var(--accent);
+                text-align: start;
+            }
+            .again .what-again {
+                min-width: 0;
+                margin-inline-end: auto;
+                overflow-wrap: anywhere;
+            }
+            .again small {
+                display: block;
+                font-size: var(--size-xs);
+            }
+            .again .svg {
+                flex: none;
             }
             .rate {
                 margin-bottom: 12px;
@@ -107,6 +141,8 @@ export class EntryPage extends LocalizedElement {
     @property({attribute: false}) old: Movement | null = null;
     /** The balance to close: the form opens with the whole of it. */
     @property({attribute: false}) full: Balance | null = null;
+    /** An entry to write again: the form opens with what it says, on today's date. */
+    @property({attribute: false}) like: Movement | null = null;
     /** The currency of the phone's country, for the very first entry. */
     @property() phoneCurrency = 'EUR';
     /** Saving failed: say so, and keep everything typed. */
@@ -127,8 +163,11 @@ export class EntryPage extends LocalizedElement {
     @state() private means: Movement['means'];
     @state() private note = '';
     @state() private date = today();
+    /** The form was filled from an earlier entry. */
+    @state() private copied = false;
     @query('#amount') private amount!: HTMLInputElement | null;
     @query('#settles') private settlesInput!: HTMLInputElement | null;
+    @query('#save') private saveButton!: HTMLButtonElement | null;
     @query('#discard-sheet') private sheet!: HTMLDialogElement | null;
     @query('#cancel-sheet') private cancelSheet!: HTMLDialogElement | null;
     private readonly entryId = crypto.randomUUID();
@@ -156,10 +195,55 @@ export class EntryPage extends LocalizedElement {
             this.purpose = old.settles?.currency ?? 'same';
             this.typedSettles = old.settles ? formatNumber(old.settles) : '';
         }
+        if (this.like) this.copy(this.like);
         this.asOpened = this.written;
         // The keyboard makes the window smaller.
         window.addEventListener('resize', this.showSettles);
         if (!this.person) this.step = 'person';
+    }
+
+    /** Everything an earlier entry says, but not its day, nor the debt it paid: that one may have changed. */
+    private copy(like: Movement) {
+        this.way = like.way;
+        this.kind = like.kind;
+        this.typed = formatNumber(like.amount);
+        this.picked = like.amount.currency;
+        this.means = like.means;
+        this.note = like.note ?? '';
+        this.open = Boolean(like.note);
+        this.purpose = '';
+        this.typedSettles = '';
+        this.copied = true;
+        this.asOpened = this.written;
+    }
+
+    /** The last entry with this person, in one tap. Only while nothing would be written over. */
+    private again(person: Person) {
+        if (this.old || this.full || this.copied || this.typed.trim() || this.note || this.means)
+            return nothing;
+        const like = lastWith(this.record, person.id);
+        if (!like) return nothing;
+        const what = [
+            t(like.way === 'gave' ? 'entry.gave' : 'entry.received'),
+            t(like.kind === 'debt' ? 'entry.debt' : 'entry.amanah'),
+        ];
+        return html`<button
+            class="again"
+            id="again"
+            data-testid="again"
+            @click=${async () => {
+                this.copy(like);
+                await this.updateComplete;
+                // Not the amount: the keyboard would hide what was just filled in.
+                this.saveButton?.focus();
+            }}
+        >
+            <span class="what-again">
+                <small>${t('entry.again')}</small>
+                <strong>${what.join(' · ')} · ${moneyText(like.amount)}</strong>
+            </span>
+            <span class="flip">${forwardIcon}</span>
+        </button>`;
     }
 
     /** The second amount in the middle, so the sentence under it is not behind the keyboard. */
@@ -245,7 +329,9 @@ export class EntryPage extends LocalizedElement {
 
     /** Closing now would lose an amount typed by hand, or a change to a filled form. */
     private get unsaved(): boolean {
-        return this.old || this.full ? this.written !== this.asOpened : Boolean(this.typed.trim());
+        return this.old || this.full || this.copied
+            ? this.written !== this.asOpened
+            : Boolean(this.typed.trim());
     }
 
     /** Back or close: one step at a time. Asks before losing what was typed. */
@@ -260,7 +346,7 @@ export class EntryPage extends LocalizedElement {
     private async show(step: 'form' | 'person' | 'currency') {
         this.step = step;
         await this.updateComplete;
-        if (step === 'form' && !this.old && !this.full) this.amount?.focus();
+        if (step === 'form' && !this.old && !this.full && !this.copied) this.amount?.focus();
     }
 
     private save() {
@@ -531,6 +617,7 @@ export class EntryPage extends LocalizedElement {
                         </div>
                     </div>
                 </div>
+                ${this.again(person)}
                 ${this.radios(
                     'way',
                     'entry.way',

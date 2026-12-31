@@ -17,8 +17,8 @@ counts an amanah as yours, and never adds it to what you owe.
 
 ## What it does
 
-- Write what you gave or received, as a debt or an amanah, in any currency. Open a person, correct or cancel an
-  entry, forgive a debt, take a repayment in another currency, note what was agreed.
+- Write what you gave or received, as a debt or an amanah, in any currency. Open a person, correct, cancel or
+  repeat an entry, forgive a debt, take a repayment in another currency, note what was agreed.
 - Send one person their entries as text, read the totals, and print the page to sign, or save it as PDF.
 - **For my family**: a second page with what the family must find if something happens to you. It has four parts:
   who to call first, where the papers are, where the money is, and what you have not fulfilled yet (a missed
