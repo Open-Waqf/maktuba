@@ -1,0 +1,97 @@
+name: Check
+# Every push to develop, and every pull request into develop (e.g. Dependabot), runs the
+# full check and builds the Android app. Nothing is deployed or published from here.
+on:
+    push:
+        branches: [develop]
+        paths-ignore:
+            - "**/*.md"
+            - "LICENSE"
+            - "docs/**"
+    pull_request:
+        branches: [develop]
+        paths-ignore:
+            - "**/*.md"
+            - "LICENSE"
+            - "docs/**"
+
+# Read only: no job here needs to write to the repository.
+permissions:
+    contents: read
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: ".nvmrc"
+                  cache: "npm"
+
+            - run: npm ci
+
+            - name: Cache Playwright browsers
+              uses: actions/cache@v6
+              id: playwright-cache
+              with:
+                  path: ~/.cache/ms-playwright
+                  key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+            - name: Install Playwright browsers
+              if: steps.playwright-cache.outputs.cache-hit != 'true'
+              run: npx playwright install --with-deps chromium
+
+            - name: Install Playwright system libraries
+              if: steps.playwright-cache.outputs.cache-hit == 'true'
+              run: npx playwright install-deps chromium
+
+            # The same command as on the computer: lint, typecheck, translations, unit tests with
+            # coverage, production build, size budget, then every browser test (phone, Arabic,
+            # desktop) against that build, with the network guard and axe.
+            - name: Full check
+              run: npm run check -- --desktop
+
+            - name: Upload test report
+              uses: actions/upload-artifact@v7
+              if: failure()
+              with:
+                  name: playwright-report
+                  path: |
+                      playwright-report/
+                      test-results/
+                  retention-days: 7
+
+    # The Android app, built in parallel with the check above. It catches what the web tests
+    # cannot: a Capacitor or plugin update that breaks the Gradle build or the Java unit tests, a
+    # library that adds a permission (INTERNET) or a tracker, a backup rule that lets more than
+    # the encrypted record out.
+    android:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: ".nvmrc"
+                  cache: "npm"
+
+            - uses: actions/setup-java@v6
+              with:
+                  distribution: temurin
+                  java-version: "21"
+                  cache: gradle
+
+            - run: npm ci
+
+            - name: Build the debug and release apps, and run the Java unit tests
+              run: npm run android:build
+
+            - name: No internet, no trackers, only the encrypted record in the backup
+              run: npm run check:android

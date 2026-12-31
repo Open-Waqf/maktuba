@@ -1,21 +1,43 @@
 # Maktuba (مكتوبة)
 
-A private record of what you owe, what others owe you, and what you keep for other people (amanah).
-No account, no server, no internet permission.
+A private record of what you owe, what others owe you, and what you keep for other people (amanah), with a page
+for what your family must find. No account, no server, no internet permission.
 
-What it does:
+"Maktuba" is Arabic for "written".
+
+## Why
+
+A debt should be written down. A person can die before a debt is paid, or before something kept for someone else
+is given back. Then the family does not know what is owed, to whom, or where anything is. Maktuba keeps that
+record private on the phone, and lets the family find it when it is needed.
+
+**Amanah** (Arabic: أمانة, a trust) is money or a thing that someone left with you, to keep or to pass on to
+someone else. It stays theirs. Example: your aunt gives you 500 to hand to her son when he marries. The app never
+counts an amanah as yours, and never adds it to what you owe.
+
+## What it does
 
 - Write what you gave or received, as a debt or an amanah, in any currency. Open a person, correct or cancel an
   entry, forgive a debt, take a repayment in another currency, note what was agreed.
 - Send one person their entries as text, read the totals, and print the page to sign, or save it as PDF.
-- Write what your family must find: who to call first, where the papers are, where the money is, what you have not
-  fulfilled yet.
+- **For my family**: a second page with what the family must find if something happens to you. It has four parts:
+  who to call first, where the papers are, where the money is, and what you have not fulfilled yet (a missed
+  fast, a vow, a promised gift). These lines are part of the same encrypted record, and of the page you print and
+  sign. The app gives no ruling on them: it says to ask a scholar.
 - Bring in old records from a notebook, a sheet or another app, as lines of text. An AI app can prepare the lines
   from a ready request. The app shows what it read before it writes anything.
 - Everything is kept in one **encrypted file**. Its key is locked by the phone and opens with the fingerprint or the
   screen lock. It can be printed and checked.
 - After each change, an encrypted copy is written into a folder you choose, for example in Google Drive. On a new
   phone, the record comes back from that copy, or from Android's own backup, with the printed key.
+
+How it is used:
+
+1. Write the first entry.
+2. Choose a folder for the encrypted copy.
+3. Print the key, keep the paper at home, and check it in the app.
+4. Fill "For my family", then print the whole record and sign it.
+5. On a new phone, bring the record back with the copy and the printed key.
 
 Only the test app (Maktuba Dev) saves entries. The store build refuses to save.
 
@@ -41,6 +63,9 @@ npm run check        # everything, before every commit
    network. Accessibility (axe) is checked in light and dark.
 
 `npm run check -- --desktop` adds a wide screen.
+
+On GitHub, every push and pull request to `develop` runs that command, builds the Android app with its unit
+tests, and runs `npm run check:android` (`.github/workflows/ci.yml`). Nothing is published from there.
 
 On Ubuntu 26.04, Playwright needs `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64` (`npm run check` sets it).
 
