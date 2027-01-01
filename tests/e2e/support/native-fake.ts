@@ -43,7 +43,6 @@ const METHODS: Record<string, string[]> = {
 };
 
 export type FakePhone = {
-    testBuild?: boolean;
     currency?: string;
     print?: 'stopped' | 'fails' | 'waits' | 'late';
     /** The phone has no screen lock. */
@@ -215,7 +214,7 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                     }
                     if (method === 'recordSend' && localStorage.getItem('fake.send') === 'fails')
                         throw new Error('The share menu did not open');
-                    if (method === 'about') return {testBuild: true, currency: 'MAD', ...phone};
+                    if (method === 'about') return {currency: 'MAD', ...phone};
                     if (method === 'print') {
                         if (phone.print === 'fails') throw new Error('The print screen did not open');
                         // A printer that finishes when the test says so.

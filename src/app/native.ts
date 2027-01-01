@@ -74,7 +74,7 @@ interface MaktubaPlugin {
     copyLook(options: {restored: boolean}): Promise<Partial<CopyAnswer>>;
     recordPick(): Promise<{data: string}>;
     recordSend(options: {name: string}): Promise<void>;
-    about(): Promise<{testBuild: boolean; currency: string}>;
+    about(): Promise<{currency: string}>;
 }
 const Maktuba = registerPlugin<MaktubaPlugin>('Maktuba');
 
@@ -357,12 +357,12 @@ export const disk = {
     },
 };
 
-type About = {testBuild: boolean; currency: string | null};
+type About = {currency: string | null};
 let asked: Promise<About> | null = null;
 
-/** What the app must know about the phone and itself. In a browser: a test build, no currency. */
+/** What the app must know about the phone. In a browser: no currency. */
 export function about(): Promise<About> {
-    if (!isNative()) return Promise.resolve({testBuild: true, currency: null});
-    asked ??= Maktuba.about().catch(() => ({testBuild: false, currency: null}));
+    if (!isNative()) return Promise.resolve({currency: null});
+    asked ??= Maktuba.about().catch(() => ({currency: null}));
     return asked;
 }

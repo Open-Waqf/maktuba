@@ -250,18 +250,6 @@ test.describe('on the phone', () => {
         await pressBack(page);
         await expect.poll(left).toBe(1);
     });
-
-    test('a build that is not for tests never saves unencrypted data', async ({page}) => {
-        await fakeAndroid(page, {testBuild: false});
-        await openApp(page);
-        await page.getByTestId('add').click();
-        await page.getByTestId('who-search').fill('Karim');
-        await page.getByTestId('person-new').click();
-        await page.getByTestId('amount').fill('5');
-        await page.getByTestId('save').click();
-        await expect(page.getByTestId('failed')).toBeVisible();
-        expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
-    });
 });
 
 test('in Arabic: sentences and amounts in the right order @rtl-only', async ({page}) => {

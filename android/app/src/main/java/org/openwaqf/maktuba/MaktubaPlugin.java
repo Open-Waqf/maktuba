@@ -6,7 +6,6 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.ApplicationInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
@@ -697,12 +696,10 @@ public class MaktubaPlugin extends Plugin {
         });
     }
 
-    /** Whether this is Maktuba Dev, and the currency of the phone's country ("" when unknown). */
+    /** The currency of the phone's country ("" when unknown). */
     @PluginMethod
     public void about(PluginCall call) {
-        boolean testBuild = (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         JSObject answer = new JSObject();
-        answer.put("testBuild", testBuild);
         answer.put("currency", currencyOf(Locale.getDefault()));
         call.resolve(answer);
     }

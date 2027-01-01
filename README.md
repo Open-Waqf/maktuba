@@ -41,8 +41,6 @@ How it is used:
 4. Fill "For my family", then print the whole record and sign it.
 5. On a new phone, bring the record back with the copy and the printed key.
 
-Only the test app (Maktuba Dev) saves entries. The store build refuses to save.
-
 ## Development
 
 Needs Node 24 or newer. For Android: a JDK 21 and the Android SDK.

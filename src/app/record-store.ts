@@ -10,8 +10,6 @@
 //     destroys what the hardware keeps: without that spare and without a printed key, the record
 //     would be lost for good. The spare goes at the first opening after the key was checked;
 //   - on a phone with no screen lock, only as it is. The app says so.
-//
-// Only a test build saves for now, with invented data.
 import {dayOf, today} from '../lib/day';
 import {secretOf} from '../lib/key';
 import type {Change} from '../lib/record';
@@ -28,7 +26,7 @@ import {
     seal,
     toBase64,
 } from '../lib/record-file';
-import {about, type CopyState, copies, disk, type Found, type Locked, pickRecord, vault} from './native';
+import {type CopyState, copies, disk, type Found, type Locked, pickRecord, vault} from './native';
 
 /** What only this phone knows: who it is, which record is its own, and the key. */
 interface Local {
@@ -120,7 +118,6 @@ async function read(): Promise<State> {
         health: FINE,
         writable: false,
     };
-    if (!(await about()).testBuild) return state;
     // Entries from before the file existed were kept unencrypted. They were invented: they go.
     localStorage.removeItem('maktuba.temporary');
 
