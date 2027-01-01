@@ -24,9 +24,16 @@ test('the name is typed once, the page is printed, and the count starts again', 
     await expect(page.getByTestId('open-export')).toHaveText('Debts and amanahs as PDFNot exported yet');
     await page.getByTestId('open-export').click();
     await expect(page.getByTestId('print')).toBeDisabled();
+    // The witnesses sign in both ways: an app does not take their place.
+    await expect(page.getByTestId('export-hint')).toHaveText(
+        'Sign it with two witnesses, by hand or with a signing app.',
+    );
     await print(page, '  Ahmed El Idrissi ');
     await expect(page.getByTestId('export-hint')).toHaveText('PDF exported');
     expect(await read(page, 'page')).toMatch(/^Record of Ahmed El Idrissi .*WHAT I OWE Karim 1 500 EUR/);
+    expect(await read(page, 'page')).toMatch(
+        / A personal record\. It is not a will and does not share out an estate\. It gives no religious ruling\.$/,
+    );
 
     const [job] = await prints(page);
     expect(job?.options.name).toMatch(/^Maktuba \d{4}-\d\d-\d\d$/);
@@ -59,7 +66,7 @@ for (const how of ['stopped', 'fails'] as const) {
         await expect.poll(() => prints(page)).toHaveLength(1);
         await expect(page.getByTestId('rename')).toBeVisible();
         await expect(page.getByTestId('failed')).toHaveCount(how === 'fails' ? 1 : 0);
-        await expect(page.getByTestId('export-hint')).toContainText('Sign it by hand');
+        await expect(page.getByTestId('export-hint')).toContainText('Sign it with two witnesses');
         await page.getByTestId('export-back').click();
         await expect(page.getByTestId('open-export')).toHaveText('Debts and amanahs as PDFNot exported yet');
     });

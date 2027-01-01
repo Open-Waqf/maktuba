@@ -24,7 +24,7 @@ counts an amanah as yours, and never adds it to what you owe.
   another day. The record always keeps the Gregorian day; a statement and the printed page carry both.
 - **For my family**: a second page with what the family must find if something happens to you. It has four parts:
   who to call first, where the papers are, where the money is, and what you have not fulfilled yet (a missed
-  fast, a vow, a promised gift). These lines are part of the same encrypted record, and of the page you print and
+  fast, a vow, zakat not yet paid). These lines are part of the same encrypted record, and of the page you print and
   sign. The app gives no ruling on them: it says to ask a scholar.
 - Bring in old records from a notebook, a sheet or another app, as lines of text. An AI app can prepare the lines
   from a ready request. The app shows what it read before it writes anything.
