@@ -14,7 +14,9 @@ const breakSaving = (page: Page) =>
         };
     });
 
-test('I forgive all of it: final, with the verse, and no way back', async ({page}) => {
+test('I forgive all of it, with the verse, and a forgiveness written by mistake can be cancelled', async ({
+    page,
+}) => {
     await openApp(page);
     await write(page, 'Samir', {amount: '3000', currency: 'MAD'});
     await openPerson(page, 'Samir');
@@ -27,25 +29,34 @@ test('I forgive all of it: final, with the verse, and no way back', async ({page
     await expect(page.getByTestId('forgive-all')).toHaveAttribute('aria-pressed', 'true');
     expect(await read(page, 'after')).toBe('After saving: No debt between you in MAD');
     await expect(page.getByTestId('verse')).toContainText('Al-Baqarah 280');
-    await expect(page.getByTestId('final')).toBeVisible();
+    expect(await read(page, 'forgive-check')).toContain('written by mistake can be cancelled later');
     await page.getByTestId('forgive-save').click();
     await expect(page.getByTestId('saved')).toHaveText('Entry saved');
     await expect(page.getByTestId('saved-correct')).toHaveCount(0);
     expect(await read(page, 'person-open')).toBe('Nothing open');
     expect(await lines(page)).toEqual(['Forgiven by me 3 000 MAD', 'Lent 3 000 MAD']);
     await expect(page.getByTestId('forgive')).toHaveCount(0);
-    // The line is not a button: nothing opens.
-    expect(
-        await page
-            .getByTestId('line')
-            .first()
-            .evaluate((e) => e.tagName),
-    ).toBe('DIV');
     // Still there after closing the app.
     await page.reload();
     await page.getByTestId('fold').click();
     await openPerson(page, 'Samir');
     expect(await lines(page)).toEqual(['Forgiven by me 3 000 MAD', 'Lent 3 000 MAD']);
+    // Written by mistake: it is cancelled, the line stays crossed out, and the debt is back.
+    await page.getByTestId('line').first().click();
+    expect(await read(page, 'cancel-after')).toContain('Samir owes you 3 000 MAD');
+    await page.getByTestId('cancel-yes').click();
+    expect(await read(page, 'person-open')).toBe('Samir owes you 3 000 MAD');
+    await expect(page.locator('.struck')).toHaveCount(1);
+    await expect(page.locator('.struck')).toContainText('cancelled');
+    // The right amount can then be forgiven.
+    await page.getByTestId('forgive').click();
+    await page.getByTestId('forgive-part').click();
+    await page.getByTestId('amount').fill('300');
+    await page.getByTestId('forgive-save').click();
+    expect(await read(page, 'person-open')).toBe('Samir owes you 2 700 MAD');
+    await page.reload();
+    await openPerson(page, 'Samir');
+    expect(await read(page, 'person-open')).toBe('Samir owes you 2 700 MAD');
 });
 
 test('a part: the amount is emptied, and more than the debt is refused', async ({page}) => {
@@ -86,7 +97,7 @@ test('with the keyboard open, the sentence under the amount can be read @rtl', a
     ] as const) {
         await page.getByTestId('amount').fill(typed);
         const said = await page.getByTestId(id).boundingBox();
-        const foot = await page.getByTestId('final').boundingBox();
+        const foot = await page.getByTestId('forgive-check').boundingBox();
         expect((said?.y ?? 0) + (said?.height ?? 0)).toBeLessThanOrEqual(foot?.y ?? 0);
     }
 });
@@ -99,7 +110,8 @@ test('they forgive me: a note, which can be cancelled', async ({page}) => {
     await page.getByTestId('forgiven').click();
     await expect(page.getByRole('heading')).toHaveText(/Debt forgiven by .?Samir/);
     expect(await read(page, 'only-if')).toBe('Write this only if Samir told you.');
-    for (const id of ['verse', 'final', 'more-time']) await expect(page.getByTestId(id)).toHaveCount(0);
+    for (const id of ['verse', 'forgive-check', 'more-time'])
+        await expect(page.getByTestId(id)).toHaveCount(0);
     await page.getByTestId('forgive-part').click();
     await page.getByTestId('amount').fill('200');
     await page.getByTestId('forgive-save').click();

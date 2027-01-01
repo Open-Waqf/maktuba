@@ -8,6 +8,7 @@
 // - What a line is called (lent, repayment...) comes from the balance just before it.
 // - Forgiving takes away at most what is owed at that moment. If the loan is corrected to less
 //   later, the forgiven debt stays at zero and never turns into a debt the other way.
+// - A forgiven debt can be cancelled like any entry (written by mistake), never corrected.
 import {add, MAX_MINOR, type Money, withDecimals} from './amount';
 import {decimalsOf} from './currencies';
 import type {Entry, Kind, Movement} from './entry';
@@ -57,10 +58,8 @@ export interface Ledger {
 /** The ids of the entries that were cancelled. */
 export type Cancelled = ReadonlySet<string>;
 const NONE: Cancelled = new Set();
-/** A debt I forgave. It can never be taken back. */
-export const isFinal = (e: Entry): boolean => e.type === 'forgiveness' && e.by === 'me';
-/** Not for what is final, so a damaged file cannot take it back either. */
-const isCancelled = (e: Entry, cancelled: Cancelled) => !isFinal(e) && cancelled.has(e.id);
+/** Any entry can be cancelled, a forgiven debt too: the owner answers for it, the app only records it. */
+const isCancelled = (e: Entry, cancelled: Cancelled) => cancelled.has(e.id);
 
 /** The part of an entry that changes the balance. */
 export const counted = (e: Entry): Money => (e.type === 'movement' ? (e.settles ?? e.amount) : e.amount);

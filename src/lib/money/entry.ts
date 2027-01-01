@@ -42,7 +42,7 @@ export interface Forgiveness {
 export interface Cancellation {
     readonly type: 'cancellation';
     readonly id: string;
-    /** The id of the entry that no longer counts. Never a debt I forgave: that is final. */
+    /** The id of the entry that no longer counts. */
     readonly cancels: string;
 }
 

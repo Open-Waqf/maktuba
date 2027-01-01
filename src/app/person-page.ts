@@ -4,7 +4,7 @@ import {dayInMonth, dayText, monthText} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatMoney} from '../lib/money/amount';
 import type {Forgiveness, Movement} from '../lib/money/entry';
-import {type Balance, isFinal, type Line, type Word} from '../lib/money/ledger';
+import type {Balance, Line, Word} from '../lib/money/ledger';
 import {
     type Change,
     dialable,
@@ -143,7 +143,7 @@ export class PersonPage extends LocalizedElement {
     @property({type: Boolean}) failed = false;
     /** What the list of balances is asked for. */
     @state() private choosing: 'pay' | 'forgive' | 'forgiven' = 'pay';
-    /** The line "forgiven by them" that was tapped. */
+    /** The forgiven line that was tapped. */
     @state() private wrong: Forgiveness | null = null;
     /** The entry that was tapped: write it again, or correct it. */
     @state() private tapped: Movement | null = null;
@@ -358,7 +358,7 @@ export class PersonPage extends LocalizedElement {
         })}<small>${details.join(' · ')}${note ? html` · <bdi>${note}</bdi>` : nothing}</small>`;
         return html`<li>
             ${
-                struck || isFinal(entry)
+                struck
                     ? html`<div class="item line ${struck ? 'struck' : ''}" data-testid="line">${inside}</div>`
                     : html`<button
                           class="item line"

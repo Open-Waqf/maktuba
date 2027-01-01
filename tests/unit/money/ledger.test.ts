@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {formatMoney, type Money, parseAmount} from '../../../src/lib/money/amount';
 import type {Entry, Forgiveness, Movement} from '../../../src/lib/money/entry';
-import {type Balance, canCorrect, isFinal, ledger, problemWith, totals} from '../../../src/lib/money/ledger';
+import {type Balance, canCorrect, ledger, problemWith, totals} from '../../../src/lib/money/ledger';
 
 // The numbers in the test names are those of the table the owner approved on 27 December 2026.
 
@@ -123,7 +123,7 @@ describe('corrections', () => {
         const all = [a, gave('100 EUR', {person: 'samir', replaces: a.id})];
         expect(ledger(all).balances.map((b) => b.person)).toEqual(['samir']);
     });
-    it('refuses an unknown entry and a forgiven line, which is final', () => {
+    it('refuses an unknown entry, and a forgiven line: that one is cancelled, never corrected', () => {
         const done = [gave('100 EUR'), forgive('100 EUR')];
         expect(problemWith(done, gave('5 EUR', {replaces: 'nothing'}))).toBe('cannot_correct');
         const attempt = gave('5 EUR', {replaces: done[1]!.id});
@@ -415,16 +415,19 @@ describe('cancelling', () => {
         const all = [gave('500 EUR'), forgive('200 EUR')];
         expect(cut(all, all[0]!).balances).toEqual([]);
     });
-    it('forgiving is final, also in a damaged file', () => {
+    it('a debt I forgave by mistake can be cancelled: the line stays, and the debt is back', () => {
         const all = [gave('500 EUR'), forgive('200 EUR')];
         expect(canCorrect(all, all[1]!, new Set())).toBe(false);
-        expect(cut(all, all[1]!).balances).toEqual(['they owe 300 EUR']);
-        expect(cut(all, all[1]!).lines[1]).toBe('false false forgiven_by_me');
+        const after = cut(all, all[1]!);
+        expect(after.balances).toEqual(['they owe 500 EUR']);
+        expect(after.lines[1]).toBe('true true forgiven_by_me');
+        // The right amount can then be forgiven.
+        const again = forgive('50 EUR');
+        expect(problemWith(all, again, after.cancelled)).toBeNull();
+        expect(ledger([...all, again], after.cancelled).balances.map(say)).toEqual(['they owe 450 EUR']);
     });
     it('forgiven by them is only my note of it: it can be cancelled, not corrected', () => {
         const all = [received('500 EUR'), forgive('200 EUR', {by: 'them'})];
-        expect(all.map(isFinal)).toEqual([false, false]);
-        expect(isFinal(forgive('1 EUR'))).toBe(true);
         expect(canCorrect(all, all[1]!, new Set())).toBe(false);
         const after = cut(all, all[1]!);
         expect(after.balances).toEqual(['I owe 500 EUR']);

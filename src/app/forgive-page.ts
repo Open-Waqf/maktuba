@@ -62,11 +62,11 @@ export class ForgivePage extends LocalizedElement {
                 line-height: 1.4;
                 color: var(--muted);
             }
-            .final {
+            .check {
                 margin: 0;
                 font-size: var(--size-s);
                 text-align: center;
-                color: var(--warn);
+                color: var(--muted);
             }
             /* With the keyboard open, the sentence under the amount needs this room. */
             @media (max-height: 520px) {
@@ -215,7 +215,7 @@ export class ForgivePage extends LocalizedElement {
             </div>
             <div class="foot">
                 ${this.failed ? html`<p class="problem" role="alert" data-testid="failed">${t('entry.failed')}</p>` : nothing}
-                ${mine ? html`<p class="final" data-testid="final">${t('forgive.final')}</p>` : nothing}
+                ${mine ? html`<p class="check" data-testid="forgive-check">${t('forgive.check')}</p>` : nothing}
                 <button
                     class="btn"
                     id="forgive-save"

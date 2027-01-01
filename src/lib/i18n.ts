@@ -126,7 +126,8 @@ const EN_MESSAGES = {
         '“And if someone is in hardship, then [let there be] postponement until [a time of] ease. But if you give [from your right as] charity, then it is better for you, if you only knew.”',
     'forgive.verse_from': 'Al-Baqarah 280 (meaning, Saheeh International)',
     'forgive.stays': 'It stays in the history, with its date. You can send the statement so {{name}} knows.',
-    'forgive.final': 'Forgiving is final. It cannot be undone.',
+    'forgive.check':
+        'A forgiveness written by mistake can be cancelled later. It stays in the history, crossed out.',
     'forgive.confirm': 'Confirm forgiveness',
     'forgive.more_time': 'Give more time instead',
     'forgive.only_if': 'Write this only if {{name}} told you.',
@@ -500,7 +501,7 @@ const AR_MESSAGES: Messages = {
     'forgive.verse': '﴿وَإِن كَانَ ذُو عُسْرَةٍ فَنَظِرَةٌ إِلَىٰ مَيْسَرَةٍ ۚ وَأَن تَصَدَّقُوا۟ خَيْرٌ لَّكُمْ ۖ إِن كُنتُمْ تَعْلَمُونَ﴾',
     'forgive.verse_from': 'البقرة: 280',
     'forgive.stays': 'يبقى في السجلّ بتاريخه. يمكنك إرسال كشف الحساب لإعلام {{name}}.',
-    'forgive.final': 'التنازل نهائي ولا يمكن التراجع عنه.',
+    'forgive.check': 'يمكن لاحقًا إلغاء تنازلٍ كُتب خطأً، ويبقى في السجلّ مشطوبًا.',
     'forgive.confirm': 'تأكيد التنازل',
     'forgive.more_time': 'تمديد الأجل بدلًا من ذلك',
     'forgive.only_if': 'يُسجَّل بعد التأكّد من تنازل {{name}} عن الدَّين.',
