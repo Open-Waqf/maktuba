@@ -17,9 +17,13 @@ counts an amanah as yours, and never adds it to what you owe.
 
 ## What it does
 
-- Write what you gave or received, as a debt or an amanah, in any currency. Open a person, correct, cancel or
-  repeat an entry, forgive a debt, take a repayment in another currency, note what was agreed.
-- Send one person their entries as text, read the totals, and print the page to sign, or save it as PDF.
+- Write what you gave or received, as a debt or an amanah (the button says "Safekeeping (amanah)"), in any
+  currency. Open a person, correct, cancel or repeat an entry, take a repayment in another currency, note what you
+  both agreed and the day to pay by.
+- Forgive a debt, all of it or a part. A forgiveness written by mistake can be cancelled: it stays in the history,
+  crossed out.
+- Send one person their entries as text, read the totals, and print the page to sign with two witnesses, or save
+  it as PDF.
 - Dates can be shown in the Hijri calendar (Umm al-Qura), with a correction of one day when the moon was seen on
   another day. The record always keeps the Gregorian day; a statement and the printed page carry both.
 - **For my family**: a second page with what the family must find if something happens to you. It has four parts:
@@ -38,8 +42,14 @@ How it is used:
 1. Write the first entry.
 2. Choose a folder for the encrypted copy.
 3. Print the key, keep the paper at home, and check it in the app.
-4. Fill "For my family", then print the whole record and sign it.
+4. Fill "For my family", then print the whole record and sign it with two witnesses.
 5. On a new phone, bring the record back with the copy and the printed key.
+
+## What it is not
+
+Maktuba moves no money, lends nothing and charges nothing. It adds no interest and no late fee, and suggests no
+exchange rate. It does not work out zakat. It is not a will and does not share out an estate. It gives no
+religious ruling: the printed page says so too.
 
 ## Development
 

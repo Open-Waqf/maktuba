@@ -100,8 +100,18 @@ a person's history by Hijri month, the Hijri day under the date of a new entry, 
 without this calendar, where dates stay Gregorian and the setting is hidden. The record keeps the Gregorian day.
 
 - Not tested: all of this on a phone. Whether every folder app gives a name for its folder is not known; without a
-  name the row shows only the last copy. The Hijri day of an Android WebView was not compared with the tests'
-  browser.
+  name the row shows only the last copy. No automated test compares the Hijri day of an Android WebView with the
+  tests' browser.
+
+## Forgiving a debt
+
+`tests/unit/money/ledger.test.ts`: what is left after a forgiveness, a repayment found later, a forgiven line that
+is cancelled and never corrected. `tests/e2e/forgive.spec.ts`: all of it or a part, more than the debt refused,
+"Give more time instead", an amanah never offered, a forgiveness written by mistake cancelled and kept crossed out,
+a failed save, a double tap.
+
+- With the keyboard open, the sentence under the amount must stay in sight. The test runs at 393 and 320 px wide:
+  the fonts on GitHub are wider than on a laptop, and only the narrow width shows the same wrapping here.
 
 ## Upright only
 
