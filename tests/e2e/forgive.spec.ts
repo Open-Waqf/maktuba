@@ -109,7 +109,7 @@ test('they forgive me: a note, which can be cancelled', async ({page}) => {
     await expect(page.getByTestId('forgive')).toHaveCount(0);
     await page.getByTestId('forgiven').click();
     await expect(page.getByRole('heading')).toHaveText(/Debt forgiven by .?Samir/);
-    expect(await read(page, 'only-if')).toBe('Write this only if Samir told you.');
+    expect(await read(page, 'only-if')).toBe('Write this only once you are sure Samir forgave it.');
     for (const id of ['verse', 'forgive-check', 'more-time'])
         await expect(page.getByTestId(id)).toHaveCount(0);
     await page.getByTestId('forgive-part').click();
@@ -169,7 +169,7 @@ test('"Give more time instead" opens the agreement and forgives nothing', async 
     await openPerson(page, 'Samir');
     await page.getByTestId('forgive').click();
     await page.getByTestId('more-time').click();
-    await expect(page.getByRole('heading', {name: 'How we agreed'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'What we agreed'})).toBeVisible();
     await page.getByTestId('text').fill('In June');
     await page.getByTestId('form-save').click();
     await expect(page.getByTestId('agreed')).toContainText('In June');

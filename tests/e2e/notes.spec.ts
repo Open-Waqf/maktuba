@@ -15,24 +15,26 @@ test('how we agreed: written, shown, changed, removed', async ({page}) => {
     await openApp(page);
     await write(page, 'Youssef', {amount: '300'});
     await openPerson(page, 'Youssef');
-    expect(await read(page, 'agreed')).toBe('How we agreed Add');
+    expect(await read(page, 'agreed')).toBe('What we agreed Add');
     await page.getByTestId('agreed').click();
     await expect(page.getByTestId('text')).toBeFocused();
     await expect(page.getByTestId('form-save')).toBeDisabled();
     await page.getByTestId('text').fill('  After the harvest,\nor before ');
     await page.getByTestId('by').fill('2099-06-30');
     await page.getByTestId('form-save').click();
-    expect(await read(page, 'agreed')).toBe('How we agreed After the harvest, or before Due by 30 June 2099');
+    expect(await read(page, 'agreed')).toBe(
+        'What we agreed After the harvest, or before Due by 30 June 2099',
+    );
     await page.reload();
     await openPerson(page, 'Youssef');
     await page.getByTestId('agreed').click();
     await page.getByTestId('text').fill('');
     await page.getByTestId('form-save').click();
-    expect(await read(page, 'agreed')).toBe('How we agreed Due by 30 June 2099');
+    expect(await read(page, 'agreed')).toBe('What we agreed Due by 30 June 2099');
     await page.getByTestId('agreed').click();
     await page.getByTestId('by').fill('');
     await page.getByTestId('form-save').click();
-    expect(await read(page, 'agreed')).toBe('How we agreed Add');
+    expect(await read(page, 'agreed')).toBe('What we agreed Add');
 });
 
 test('doubtful: only on a debt owed to me, shown on home, off once it is paid', async ({page}) => {
@@ -124,11 +126,11 @@ test('each note keeps the others', async ({page}) => {
     await page.getByTestId('phone').fill('0600');
     await page.getByTestId('form-save').click();
     expect(await read(page, 'person-about')).toBe('Karim neighbour');
-    expect(await read(page, 'agreed')).toBe('How we agreed In June');
+    expect(await read(page, 'agreed')).toBe('What we agreed In June');
     await expect(page.getByTestId('doubtful')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('doubtful').click();
     await expect(page.getByTestId('doubtful')).toHaveAttribute('aria-checked', 'false');
-    expect(await read(page, 'agreed')).toBe('How we agreed In June');
+    expect(await read(page, 'agreed')).toBe('What we agreed In June');
     await expect(page.getByTestId('call')).toBeVisible();
 });
 

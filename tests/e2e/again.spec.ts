@@ -26,7 +26,7 @@ test('one tap fills a new entry like the last one, and it is saved beside it', a
     await start(page);
     await page.getByTestId('person-add').click();
     expect(await read(page, 'again')).toMatch(
-        /^Same as last time I received · To keep \(amanah\) · 75\.50 MAD$/,
+        /^Same as last time I received · Safekeeping \(amanah\) · 75\.50 MAD$/,
     );
     await page.getByTestId('again').click();
     await expect(page.getByTestId('again')).toHaveCount(0);
