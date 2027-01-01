@@ -21,6 +21,9 @@ appId: ${APP_ID}
     id: "after"
 - tapOn:
     id: "save"
+# After the first entry the app asks once where to keep the copy.
+- tapOn:
+    id: "copy-later"
 - assertVisible:
     id: "group-owedToMe"
 # Android writes the page's storage to disk a few seconds later. The "saved" line stays 8 s.
