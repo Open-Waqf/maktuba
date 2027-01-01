@@ -1,4 +1,4 @@
-import {css, html, nothing} from 'lit';
+import {css, html, nothing, type PropertyValues} from 'lit';
 import {customElement, property, query, state} from 'lit/decorators.js';
 import {today} from '../lib/day';
 import {type MessageKey, t} from '../lib/i18n';
@@ -125,6 +125,15 @@ export class ForgivePage extends LocalizedElement {
         return more ? 'entry.too_much' : null;
     }
 
+    /**
+     * With the keyboard open little room is left above the button, less still on a narrow phone or with a
+     * wide font. The sentence under the amount is what the owner reads while typing: it stays in sight.
+     */
+    protected updated(changed: PropertyValues): void {
+        if (!changed.has('typed')) return;
+        this.renderRoot.querySelector('#after, #unclear')?.scrollIntoView({block: 'nearest'});
+    }
+
     /** Back or close. Asks before losing an amount typed by hand. */
     back(): void {
         if (this.sheet.open) this.sheet.close();
@@ -189,7 +198,7 @@ export class ForgivePage extends LocalizedElement {
                     })}
                     ${this.chip('forgive-part', 'forgive.part', !all, () => void this.aPart())}
                 </div>
-                ${problem ? html`<p class="problem" role="status" data-testid="unclear">${t(problem)}</p>` : nothing}
+                ${problem ? html`<p class="problem" role="status" id="unclear" data-testid="unclear">${t(problem)}</p>` : nothing}
                 ${
                     entry
                         ? html`<div class="after" role="status" id="after" data-testid="after">

@@ -90,15 +90,20 @@ test('with the keyboard open, the sentence under the amount can be read @rtl', a
     await openPerson(page, 'Samir');
     await page.getByTestId('forgive').click();
     await page.getByTestId('forgive-part').click();
-    await page.setViewportSize({width: 393, height: 460});
-    for (const [typed, id] of [
-        ['100', 'after'],
-        ['301', 'unclear'],
-    ] as const) {
-        await page.getByTestId('amount').fill(typed);
-        const said = await page.getByTestId(id).boundingBox();
-        const foot = await page.getByTestId('forgive-check').boundingBox();
-        expect((said?.y ?? 0) + (said?.height ?? 0)).toBeLessThanOrEqual(foot?.y ?? 0);
+    // A usual phone, and a narrow one where the line above the button takes one more row.
+    for (const width of [393, 320]) {
+        await page.setViewportSize({width, height: 460});
+        for (const [typed, id] of [
+            ['100', 'after'],
+            ['301', 'unclear'],
+        ] as const) {
+            await page.getByTestId('amount').fill(typed);
+            const said = await page.getByTestId(id).boundingBox();
+            const foot = await page.getByTestId('forgive-check').boundingBox();
+            expect((said?.y ?? 0) + (said?.height ?? 0)).toBeLessThanOrEqual(foot?.y ?? 0);
+            // The amount being typed stays in sight too.
+            await expect(page.getByTestId('amount')).toBeInViewport({ratio: 1});
+        }
     }
 });
 
