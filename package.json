@@ -21,6 +21,9 @@
     "test:coverage": "vitest run --coverage",
     "android:run": "node scripts/run-android.mjs",
     "android:build": "npm run build && npx cap sync android && node scripts/build-android.mjs",
+    "android:release": "node scripts/release-android.mjs",
+    "release": "node scripts/release.mjs",
+    "play:screenshots": "node scripts/play-screenshots.mjs",
     "check:android": "node scripts/check-android.mjs",
     "test:android": "node scripts/test-android.mjs"
   },

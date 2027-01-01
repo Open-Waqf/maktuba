@@ -80,9 +80,16 @@ Android System WebView" page.
 | `npm run android:build` | Android unit tests, then the test app and the release app (`android/app/build/outputs/apk/`)       |
 | `npm run check:android` | Read both built apps: no internet, no permission but the fingerprint, no trackers, backup rules    |
 | `npm run test:android`  | Install Maktuba Dev and run the Maestro flows in `maestro/android/` (keep the phone unlocked)      |
+| `npm run android:release` | Build the signed bundle for Google Play and check it (`android/keystore.properties`, not in git) |
+| `npm run release`       | Set the version, run every check, commit, tag, push, then build the signed bundle                  |
+| `npm run play:screenshots -- <folder>` | The Google Play screenshots, banners and icon, from the built app (`npm run build` first) |
 
 Maktuba Dev has its own id (`org.openwaqf.maktuba.dev`) and its own data. Tests erase that data: never put
 real entries in it.
+
+A release: `npm run release -- --dry-run` shows what would happen, `npm run release` does it. The first release
+keeps `versionCode 1`; give the version (`npm run release -- 0.1.0`). The signing key is not in the repo:
+`android/keystore.properties` points to it.
 
 ## Where things are
 
