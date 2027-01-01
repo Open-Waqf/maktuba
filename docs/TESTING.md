@@ -94,8 +94,14 @@ language), the three themes (kept, Android told), the copy row (folder name, day
 folder, a folder screen closed with no choice, no folder yet), the backup sent from the settings, and the names of the
 three files in English and Arabic.
 
+`tests/unit/hijri.test.ts` and `tests/e2e/hijri.spec.ts`: dates shown in Hijri. Known Umm al-Qura days, the
+correction of one day across the end of a month and of a year, both days in a statement and on the printed page,
+a person's history by Hijri month, the Hijri day under the date of a new entry, the choice kept, and a phone
+without this calendar, where dates stay Gregorian and the setting is hidden. The record keeps the Gregorian day.
+
 - Not tested: all of this on a phone. Whether every folder app gives a name for its folder is not known; without a
-  name the row shows only the last copy.
+  name the row shows only the last copy. The Hijri day of an Android WebView was not compared with the tests'
+  browser.
 
 ## Upright only
 
@@ -128,7 +134,7 @@ every line shown however many, a save that fails, Arabic, and a phone the record
 Found on a real phone. A change to the code around these needs a phone to check it.
 
 - `localStorage` written less than a second before the app is stopped can be lost. It is for looks only (language,
-  theme). The record file is forced to the disk before the app says "saved".
+  theme, calendar). The record file is forced to the disk before the app says "saved".
 - Android reports a page saved as PDF as "completed" as soon as the file is written, and "cancelled" when the print
   screen is left. Only "completed" resets the count of changes since the last export.
 - A folder in the cloud reports a size of 0 for a file it is still sending, and accepts "write a new file, rename the

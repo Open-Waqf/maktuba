@@ -1,6 +1,17 @@
 import {css, html, nothing} from 'lit';
 import {customElement, property} from 'lit/decorators.js';
-import {dayText} from '../lib/day';
+import {
+    CALENDARS,
+    type Calendar,
+    dayText,
+    hasHijri,
+    hijriDay,
+    SHIFTS,
+    type Shift,
+    showDates,
+    shownDates,
+    today,
+} from '../lib/day';
 import {
     chooseLocale,
     getLocale,
@@ -15,6 +26,14 @@ import {applyTheme, savedTheme, THEMES, type Theme} from '../lib/theme';
 import {type CopyState, matchPhone} from './native';
 import type {KeyStatus} from './record-store';
 import {backIcon, copyWhen, forwardIcon, LocalizedElement, screenStyles} from './ui';
+
+const CALENDAR_NAMES: Record<Calendar, MessageKey> = {
+    gregorian: 'settings.dates_gregorian',
+    hijri: 'settings.dates_hijri',
+};
+
+// Written left to right in Arabic too, so that the sign stays in front of the number.
+const SHIFT_NAMES: Record<Shift, string> = {'-1': '\u2066\u22121\u2069', '0': '0', '1': '\u2066+1\u2069'};
 
 const THEME_NAMES: Record<Theme, MessageKey> = {
     system: 'settings.theme_system',
@@ -66,6 +85,16 @@ export class SettingsPage extends LocalizedElement {
                 background: var(--accent);
                 color: var(--on-accent);
             }
+            .theme small {
+                display: block;
+                margin-top: 8px;
+                color: var(--muted);
+                font-size: var(--size-s);
+                font-weight: 400;
+            }
+            .theme .now {
+                color: var(--text);
+            }
         `,
     ];
 
@@ -85,6 +114,60 @@ export class SettingsPage extends LocalizedElement {
         applyTheme(theme, true);
         matchPhone(theme);
         this.requestUpdate();
+    }
+
+    private dates(next: {calendar: Calendar; shift: Shift}) {
+        showDates(next, true);
+        // Every screen that is open writes its dates again.
+        window.dispatchEvent(new CustomEvent('mk-locale'));
+    }
+
+    /** The calendar of the dates and, in Hijri, the correction of one day. Not shown where the phone has no Hijri calendar. */
+    private datesRows() {
+        if (!hasHijri()) return nothing;
+        const {calendar, shift} = shownDates();
+        return html`<div class="item theme">
+                <span id="dates-label">${t('settings.dates')}</span>
+                <div class="seg" role="radiogroup" aria-labelledby="dates-label">
+                    ${CALENDARS.map(
+                        (one) =>
+                            html`<button
+                                role="radio"
+                                id="dates-${one}"
+                                data-testid="dates-${one}"
+                                aria-checked=${one === calendar ? 'true' : 'false'}
+                                @click=${() => this.dates({calendar: one, shift})}
+                            >
+                                ${t(CALENDAR_NAMES[one])}
+                            </button>`,
+                    )}
+                </div>
+            </div>
+            ${
+                calendar === 'hijri'
+                    ? html`<div class="item theme" data-testid="hijri-day">
+                          <span id="shift-label">${t('settings.hijri_day')}</span>
+                          <div class="seg" role="radiogroup" aria-labelledby="shift-label">
+                              ${SHIFTS.map(
+                                  (one) =>
+                                      html`<button
+                                          role="radio"
+                                          id="shift-${one}"
+                                          data-testid="shift-${one}"
+                                          aria-checked=${one === shift ? 'true' : 'false'}
+                                          @click=${() => this.dates({calendar, shift: one})}
+                                      >
+                                          ${SHIFT_NAMES[one]}
+                                      </button>`,
+                              )}
+                          </div>
+                          <small class="now" role="status" data-testid="hijri-today">
+                              ${t('settings.hijri_today', {day: hijriDay(today(), getLocale())})}
+                          </small>
+                          <small>${t('settings.hijri_hint')}</small>
+                      </div>`
+                    : nothing
+            }`;
     }
 
     private copyRow() {
@@ -197,6 +280,7 @@ export class SettingsPage extends LocalizedElement {
                             )}
                         </div>
                     </div>
+                    ${this.datesRows()}
                 </div>
                 ${
                     this.canImport

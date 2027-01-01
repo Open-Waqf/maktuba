@@ -2,7 +2,7 @@
 
 What Maktuba keeps, where, and what leaves the phone.
 
-- **What is kept.** Your language and theme, on your phone, chosen in the settings. Your entries are in one encrypted file, in the app's own
+- **What is kept.** Your language, theme and calendar, on your phone, chosen in the settings. Your entries are in one encrypted file, in the app's own
   folder. Without the key, the file shows its format, two ids made at random, the moment the record was started
   and the moment the file was written, and the number and size of the changes. Never a name or an amount.
 - **The key.** It is made on your phone and never leaves it, except on the sheet you print. The phone's secure

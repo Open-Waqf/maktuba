@@ -20,6 +20,8 @@ counts an amanah as yours, and never adds it to what you owe.
 - Write what you gave or received, as a debt or an amanah, in any currency. Open a person, correct, cancel or
   repeat an entry, forgive a debt, take a repayment in another currency, note what was agreed.
 - Send one person their entries as text, read the totals, and print the page to sign, or save it as PDF.
+- Dates can be shown in the Hijri calendar (Umm al-Qura), with a correction of one day when the moon was seen on
+  another day. The record always keeps the Gregorian day; a statement and the printed page carry both.
 - **For my family**: a second page with what the family must find if something happens to you. It has four parts:
   who to call first, where the papers are, where the money is, and what you have not fulfilled yet (a missed
   fast, a vow, a promised gift). These lines are part of the same encrypted record, and of the page you print and

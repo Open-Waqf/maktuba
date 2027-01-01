@@ -1,4 +1,5 @@
 // record.ts: everything the owner wrote, as a list of changes that only grows.
+import {monthKey} from './day';
 import {latinDigits} from './money/amount';
 import type {Cancellation, Entry, Movement, Way} from './money/entry';
 import {
@@ -219,12 +220,12 @@ export function settledOf(record: RecordView): Row[] {
         .map((person) => ({person, balances: [], date: dates.get(person.id) ?? ''}));
 }
 
-/** One person's lines by month ("2026-12"), the newest first. */
+/** One person's lines by month ("2026-12", or the Hijri month when dates are shown in Hijri), the newest first. */
 export function historyOf(record: RecordView, person: string): Array<{month: string; lines: Line[]}> {
     const months: Array<{month: string; lines: Line[]}> = [];
     for (const line of record.ledger.lines) {
         if (line.entry.person !== person) continue;
-        const month = line.entry.date.slice(0, 7);
+        const month = monthKey(line.entry.date);
         if (months[0]?.month !== month) months.unshift({month, lines: []});
         months[0]?.lines.unshift(line);
     }

@@ -1,6 +1,6 @@
 import {css, html, nothing} from 'lit';
 import {customElement, property, query, state} from 'lit/decorators.js';
-import {dayText, today} from '../lib/day';
+import {dayText, hijriDay, today} from '../lib/day';
 import {getLocale, type MessageKey, t} from '../lib/i18n';
 import {formatNumber, isUnclear, parseAmount} from '../lib/money/amount';
 import type {Entry, Kind, Movement, Way} from '../lib/money/entry';
@@ -89,6 +89,11 @@ export class EntryPage extends LocalizedElement {
             }
             .rate {
                 margin-bottom: 12px;
+            }
+            .hijri {
+                margin: 6px 4px 0;
+                color: var(--muted);
+                font-size: var(--size-s);
             }
             .cancel {
                 display: block;
@@ -507,6 +512,7 @@ export class EntryPage extends LocalizedElement {
                 <b>+ ${t('entry.more')}</b>
             </button>`;
         }
+        const hijri = this.date && hijriDay(this.date, getLocale());
         const toggle = (value: 'cash' | 'transfer', text: MessageKey) => html`<button
             class="toggle"
             id="means-${value}"
@@ -551,6 +557,7 @@ export class EntryPage extends LocalizedElement {
                         this.date = (e.target as HTMLInputElement).value;
                     }}
                 />
+                ${hijri ? html`<p class="hijri" data-testid="date-hijri">${hijri}</p>` : nothing}
             </div>
         `;
     }
