@@ -63,9 +63,9 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     // The phone's own fingerprint and screen lock prompt.
-    implementation "androidx.biometric:biometric:1.1.0"
+    implementation "androidx.biometric:biometric:1.4.0"
     // Reads the QR code in a photo of the printed key. On the phone, no network, no Google services.
-    implementation "com.google.zxing:core:3.5.3"
+    implementation "com.google.zxing:core:3.6.0"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
 }
