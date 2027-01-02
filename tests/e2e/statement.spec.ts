@@ -64,6 +64,8 @@ test('notes are off, the agreement is on, and both can be switched', async ({pag
     await page.getByTestId('save').click();
     await page.getByTestId('open-statement').click();
     const text = page.getByTestId('statement');
+    // Same words as the title on the person's page.
+    await expect(page.getByTestId('with-agreed')).toHaveAccessibleName('Include what we agreed');
     await expect(text).toContainText('Agreed: In June');
     await expect(text).not.toContainText('for the car');
     await page.getByTestId('with-notes').click();

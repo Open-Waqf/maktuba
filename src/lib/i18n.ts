@@ -136,7 +136,7 @@ const EN_MESSAGES = {
     'statement.title': 'Statement for {{name}}',
     'statement.language': 'Language of the text',
     'statement.with_notes': 'Include the notes',
-    'statement.with_agreed': 'Include how we agreed',
+    'statement.with_agreed': 'Include what we agreed',
     'statement.send': 'Send (WhatsApp, email…)',
     'statement.copy': 'Copy the text',
     'statement.copied': 'Copied',
