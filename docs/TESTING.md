@@ -139,6 +139,12 @@ say the same, and an entry brought in and then cancelled. `tests/e2e/import.spec
 entries saved in one write or none, a text that is not in the format, bad lines with their reason, the format screen,
 every line shown however many, a save that fails, Arabic, and a phone the record has left.
 
+## Large text
+
+`tests/e2e/large-text.spec.ts` runs at 320 px with the text at 200%, as on a phone with the largest text and display
+size: no word cut in two on the home list and in a new entry, nothing off the side of the screen, and a name longer
+than the screen still fits.
+
 ## What Android does, and the code relies on
 
 Found on a real phone. A change to the code around these needs a phone to check it.
@@ -156,6 +162,10 @@ Found on a real phone. A change to the code around these needs a phone to check 
 - An empty date field shows the browser's words for day, month and year, and in Arabic their letters are in the
   wrong order. The app hides them and shows its own hint. The field is drawn in the direction of the phone's
   language, also when the app is in another one (`tests/e2e/date-side.spec.ts`).
+- The system text size enlarges letters only: a padding in `em` keeps its size. A browser with a bigger root font
+  enlarges both, so a large-text layout that is right in the tests still needs a look on a phone.
+- TalkBack ignores swipes sent over adb, and a tap sent over adb goes straight to the app. What it says has to be
+  heard with a finger on the phone. `uiautomator dump` shows the names it is given, with TalkBack off.
 - Capacitor's `initialViewportFitValueHint` keeps the first screen from jumping at a cold start.
 
 ## Not covered by tests

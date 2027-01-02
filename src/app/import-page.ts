@@ -53,10 +53,20 @@ export class ImportPage extends LocalizedElement {
             }
             ol {
                 margin: 0 0 12px;
-                padding-inline-start: 22px;
+                padding: 0;
+                list-style: none;
+                counter-reset: step;
             }
+            /* Android's text size enlarges the letters and no space around them, so the number has a
+               column that grows with it. */
             ol li {
+                display: grid;
+                grid-template-columns: minmax(22px, auto) 1fr;
                 margin: 0 0 6px;
+                counter-increment: step;
+            }
+            ol li::before {
+                content: counter(step) '.\\00a0';
             }
             .btn.ghost {
                 width: 100%;

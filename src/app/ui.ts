@@ -174,6 +174,16 @@ export const segStyles = css`
         text-align: center;
         overflow-wrap: anywhere;
     }
+    /* Halves, unless a word needs more room. Never a word cut in two. */
+    .seg:not(.up) {
+        flex-wrap: wrap;
+    }
+    .seg:not(.up) label {
+        min-width: min-content;
+    }
+    .seg:not(.up) span {
+        overflow-wrap: normal;
+    }
     /* One choice per line, when each one is a sentence. */
     .seg.up {
         flex-direction: column;
@@ -377,6 +387,16 @@ export const screenStyles = css`
         min-width: 0;
         margin-inline-end: auto;
         overflow-wrap: anywhere;
+    }
+    /* With a large system text, what follows goes under the name when the longest word does not fit
+       beside it. Only a word wider than the whole row is cut. */
+    .wraps {
+        flex-wrap: wrap;
+    }
+    .wraps > .main {
+        flex: 1 1 min-content;
+        max-width: 100%;
+        overflow-wrap: break-word;
     }
     .item small {
         display: block;

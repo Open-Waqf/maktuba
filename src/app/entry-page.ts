@@ -600,7 +600,7 @@ export class EntryPage extends LocalizedElement {
                 <div class="field">
                     <span class="name">${t('entry.who')}</span>
                     <div class="list">
-                        <div class="item">
+                        <div class="item wraps">
                             <span class="badge" aria-hidden="true">${initial(person.name)}</span>
                             <span class="main">
                                 <bdi data-testid="entry-person">${person.name}</bdi>

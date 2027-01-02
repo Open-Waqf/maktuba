@@ -85,6 +85,10 @@ export class HomePage extends LocalizedElement {
                 font-size: var(--size-s);
                 color: var(--muted);
             }
+            /* The buttons go to a second line before they leave the screen. */
+            header {
+                flex-wrap: wrap;
+            }
             .open {
                 flex: 1;
                 min-width: 0;
@@ -291,7 +295,7 @@ export class HomePage extends LocalizedElement {
     private row(name: string, {person, balances, date}: Row) {
         return html`<li>
             <div class="item" data-testid="row-${name}">
-                <button class="open" data-testid="open" @click=${() => this.tell('mk-open', person)}>
+                <button class="open wraps" data-testid="open" @click=${() => this.tell('mk-open', person)}>
                     <span class="main">
                         <bdi>${person.name}</bdi>
                         <small>${this.under(name, person, date)}</small>
