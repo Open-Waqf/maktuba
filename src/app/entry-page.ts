@@ -19,6 +19,7 @@ import './pick-person';
 import {
     cancelSheet,
     closeIcon,
+    dateField,
     downIcon,
     forwardIcon,
     initial,
@@ -546,17 +547,9 @@ export class EntryPage extends LocalizedElement {
             </div>
             <div class="field">
                 <label class="name" for="date">${t('entry.date')}</label>
-                <input
-                    class="input"
-                    id="date"
-                    data-testid="date"
-                    type="date"
-                    max=${today()}
-                    .value=${this.date}
-                    @input=${(e: Event) => {
-                        this.date = (e.target as HTMLInputElement).value;
-                    }}
-                />
+                ${dateField('date', this.date, today(), (date) => {
+                    this.date = date;
+                })}
                 ${hijri ? html`<p class="hijri" data-testid="date-hijri">${hijri}</p>` : nothing}
             </div>
         `;

@@ -1,5 +1,6 @@
 // ui.ts: small pieces shared by the screens.
 import {css, html, LitElement, nothing, svg, type TemplateResult} from 'lit';
+import {ref} from 'lit/directives/ref.js';
 import {clockText, dayText} from '../lib/day';
 import {getLocale, t} from '../lib/i18n';
 import {grouped, typedDigits} from '../lib/key';
@@ -583,6 +584,24 @@ export const screenStyles = css`
         border-color: var(--accent);
         box-shadow: 0 0 0 3px var(--soft);
     }
+    .date {
+        position: relative;
+    }
+    .date-hint {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 13.5px;
+        display: none;
+        align-items: center;
+        color: var(--muted);
+        pointer-events: none;
+    }
+    .date[data-empty]:not([data-typing]) .date-hint {
+        display: flex;
+    }
+    .date[data-empty]:not([data-typing]) input::-webkit-datetime-edit {
+        opacity: 0;
+    }
     dialog {
         width: 100%;
         max-width: 560px;
@@ -635,6 +654,48 @@ export const keyField = (typed: string, change: (typed: string) => void) =>
                 change(field.value);
             }}
         ></textarea>`;
+
+/**
+ * On an Arabic phone the browser draws a date field right to left, also when the app is in English.
+ * The hint takes the side of the field, or it would lie over the calendar icon.
+ */
+const sameSide = (field?: Element) => {
+    // Lit calls this just before the field is on the page, where it has no style yet.
+    if (field)
+        queueMicrotask(() => {
+            const box = field.parentElement;
+            if (box) box.dir = getComputedStyle(field).direction;
+        });
+};
+
+/**
+ * A date field. When it is empty, the browser writes "dd/mm/yyyy" in it in the phone's language, and in
+ * Arabic with the letters of each word in the wrong order («موي» for «يوم»). So the app hides those words
+ * and says it itself. Someone who types the date with keys sees the browser's own parts while typing.
+ */
+export const dateField = (id: string, value: string, max: string, change: (value: string) => void) =>
+    html`<div class="date" ?data-empty=${!value}>
+        <input
+            class="input"
+            id=${id}
+            data-testid=${id}
+            type="date"
+            ${ref(sameSide)}
+            max=${max}
+            .value=${value}
+            @input=${(e: Event) => change((e.target as HTMLInputElement).value)}
+            @keydown=${(e: KeyboardEvent) => {
+                if (!['Tab', 'Enter', 'Escape'].includes(e.key))
+                    (e.target as HTMLElement).parentElement?.toggleAttribute('data-typing', true);
+            }}
+            @blur=${(e: Event) => {
+                const field = e.target as HTMLInputElement;
+                // A date half typed is not a value yet: it stays in sight.
+                if (!field.validity.badInput) field.parentElement?.removeAttribute('data-typing');
+            }}
+        />
+        <span class="date-hint" id="${id}-hint" data-testid="${id}-hint" aria-hidden="true">${t('date.choose')}</span>
+    </div>`;
 
 /** "31 December, 14:05": when the last copy outside the phone was written. Null when there is none. */
 export const copyWhen = (copy: {last: string | null; at: string | null}): string | null =>

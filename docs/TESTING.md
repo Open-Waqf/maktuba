@@ -153,6 +153,9 @@ Found on a real phone. A change to the code around these needs a phone to check 
 - Android's own backup brings the record folder back when the app is installed again, also over adb. A file's date
   is not kept by it, so the date of a record is inside the file.
 - The phone's camera app takes the photo of the key and keeps no copy. The app needs no camera permission.
+- An empty date field shows the browser's words for day, month and year, and in Arabic their letters are in the
+  wrong order. The app hides them and shows its own hint. The field is drawn in the direction of the phone's
+  language, also when the app is in another one (`tests/e2e/date-side.spec.ts`).
 - Capacitor's `initialViewportFitValueHint` keeps the first screen from jumping at a cold start.
 
 ## Not covered by tests

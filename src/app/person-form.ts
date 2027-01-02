@@ -3,7 +3,7 @@ import {customElement, property, query, state} from 'lit/decorators.js';
 import {t} from '../lib/i18n';
 import {namesakes, type Person, type RecordView} from '../lib/record';
 import {cleanName, NAME_MAX} from '../lib/search';
-import {closeIcon, LocalizedElement, screenStyles} from './ui';
+import {closeIcon, dateField, LocalizedElement, screenStyles} from './ui';
 
 const TEXT_MAX = 500;
 const PHONE_MAX = 40;
@@ -146,15 +146,9 @@ export class PersonForm extends LocalizedElement {
             </div>
             <div class="field">
                 <label class="name" for="by">${t('agreed.by')}</label>
-                <input
-                    class="input"
-                    id="by"
-                    data-testid="by"
-                    type="date"
-                    max="9999-12-31"
-                    .value=${typed.by}
-                    @input=${this.set('by')}
-                />
+                ${dateField('by', typed.by, '9999-12-31', (by) => {
+                    this.typed = {...this.typed, by};
+                })}
             </div>
             <p class="hint">${t('agreed.hint')}</p>
         `;
