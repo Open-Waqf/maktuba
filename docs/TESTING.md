@@ -145,6 +145,17 @@ every line shown however many, a save that fails, Arabic, and a phone the record
 size: no word cut in two on the home list and in a new entry, nothing off the side of the screen, and a name longer
 than the screen still fits.
 
+## The Excel file
+
+`tests/unit/xlsx.test.ts`: the file is a whole ZIP (each checksum is compared with Node's own), a text is never a
+number or a formula, amounts are exact to the last decimal, signs that XML refuses are left out.
+`tests/unit/readable.test.ts`: the three tabs, two people with one name, a corrected and a cancelled entry, a repayment
+in another currency, a removed family line left out, Arabic. `tests/e2e/readable.spec.ts`: the warning, the fingerprint
+asked at each save, also just after the app was opened and before the key was ever locked; nothing made when the
+question or the file screen is closed; a save that fails; a phone with no screen lock.
+
+- The fake bridge has no file screen. Saving, and opening the file in a spreadsheet app, are seen on a phone only.
+
 ## What Android does, and the code relies on
 
 Found on a real phone. A change to the code around these needs a phone to check it.

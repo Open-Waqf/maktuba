@@ -32,6 +32,8 @@ counts an amanah as yours, and never adds it to what you owe.
   sign. The app gives no ruling on them: it says to ask a scholar.
 - Bring in old records from a notebook, a sheet or another app, as lines of text. An AI app can prepare the lines
   from a ready request. The app shows what it read before it writes anything.
+- Save the whole record as an Excel file, to read it elsewhere. That file is not encrypted: the app warns, and the phone
+  asks for the fingerprint or the screen lock, each time. It cannot bring the record back.
 - Everything is kept in one **encrypted file**. Its key is locked by the phone and opens with the fingerprint or the
   screen lock. It can be printed and checked.
 - After each change, an encrypted copy is written into a folder you choose, for example in Google Drive. On a new
@@ -109,6 +111,7 @@ keeps `versionCode 1`; give the version (`npm run release -- 0.1.0`). The signin
 - `src/lib/`: other logic without a screen. `sentences.ts` says a balance in words, `statement.ts` writes the text
   sent to one person, `page.ts` the page to print and sign.
 - `src/lib/import.ts`: reads old records pasted as text, and works out what they would add.
+- `src/lib/readable.ts`: the whole record as three tables, and `xlsx.ts` writes them as an Excel file.
 - `src/app/`: the screens, and `native.ts` for everything Android.
 - `src/lib/record-file.ts`: the encrypted record file ([docs/RECORD-FILE.md](docs/RECORD-FILE.md)).
 - `src/app/record-store.ts`: reads and writes that file. "Saved" is said only when the new file is on the disk.

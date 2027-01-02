@@ -193,6 +193,20 @@ export class SettingsPage extends LocalizedElement {
         </button>`;
     }
 
+    private advanced() {
+        const row = (id: string, event: string, title: string, what: string) =>
+            html`<button class="item" id=${id} data-testid=${id} @click=${() => this.tell(event)}>
+                <span class="main">${title}<small>${what}</small></span>
+                <span class="flip">${forwardIcon}</span>
+            </button>`;
+        if (!this.canImport && !this.record) return nothing;
+        return html`<h2>${t('settings.advanced')}</h2>
+            <div class="list">
+                ${this.canImport ? row('open-import', 'mk-open-import', t('import.title'), t('import.row_what')) : nothing}
+                ${this.record ? row('open-readable', 'mk-open-readable', t('readable.title'), t('readable.row_what')) : nothing}
+            </div>`;
+    }
+
     render() {
         const {secure, checked} = this.status;
         const chosen = savedLocale();
@@ -282,25 +296,7 @@ export class SettingsPage extends LocalizedElement {
                     </div>
                     ${this.datesRows()}
                 </div>
-                ${
-                    this.canImport
-                        ? html`<h2>${t('settings.advanced')}</h2>
-                              <div class="list">
-                                  <button
-                                      class="item"
-                                      id="open-import"
-                                      data-testid="open-import"
-                                      @click=${() => this.tell('mk-open-import')}
-                                  >
-                                      <span class="main">
-                                          ${t('import.title')}
-                                          <small>${t('import.row_what')}</small>
-                                      </span>
-                                      <span class="flip">${forwardIcon}</span>
-                                  </button>
-                              </div>`
-                        : nothing
-                }
+                ${this.advanced()}
             </div>
         `;
     }

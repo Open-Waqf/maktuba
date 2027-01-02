@@ -432,6 +432,18 @@ export const screenStyles = css`
         color: var(--warn);
         font-size: var(--size-s);
     }
+    .good {
+        margin: 0 0 12px;
+        padding: 10px 12px;
+        border-radius: var(--round-m);
+        background: var(--soft);
+        color: var(--accent);
+        font-size: var(--size-s);
+    }
+    .quiet-text {
+        color: var(--muted);
+        font-size: var(--size-s);
+    }
     .danger {
         margin: 0 0 12px;
         padding: 10px 12px;

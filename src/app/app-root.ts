@@ -1,8 +1,9 @@
 import {css, html, nothing} from 'lit';
 import {customElement, query, state} from 'lit/decorators.js';
-import {dayFull} from '../lib/day';
+import {dayFull, today} from '../lib/day';
 import {getLocale, t} from '../lib/i18n';
 import {decimalsOf} from '../lib/money/currencies';
+import {readableFile} from '../lib/readable';
 import {type Change, type Note, type Part, type Person, settleDoubts, view} from '../lib/record';
 import type {CopyFolder, CopyPage} from './copy-page';
 import './copy-page';
@@ -19,8 +20,11 @@ import './key-page';
 import './lock-page';
 import type {Movement} from '../lib/money/entry';
 import type {Balance} from '../lib/money/ledger';
-import {about, type CopyState, onAway, onBackButton, photoOfKey, printPage, shield} from './native';
+import {about, type CopyState, onAway, onBackButton, photoOfKey, printPage, saveFile, shield} from './native';
 import type {PersonForm} from './person-form';
+import type {ReadablePage, ReadableState} from './readable-page';
+import './readable-page';
+import {toBase64} from '../lib/record-file';
 import type {RestorePage, RestoreProblem} from './restore-page';
 import './restore-page';
 import './person-form';
@@ -75,7 +79,17 @@ const OPENING_MS = 3000;
 const AWAY_MS = 60_000;
 
 /** A screen about the key or the copy, over home. */
-type Panel = 'settings' | 'language' | 'folder' | 'import' | 'key' | 'sheet' | 'check' | 'copy' | 'restore';
+type Panel =
+    | 'settings'
+    | 'language'
+    | 'folder'
+    | 'import'
+    | 'readable'
+    | 'key'
+    | 'sheet'
+    | 'check'
+    | 'copy'
+    | 'restore';
 
 /** The entry being written: with this person or none yet, correcting one, closing a balance, or writing one again. */
 interface Writing {
@@ -145,6 +159,9 @@ export class AppRoot extends LocalizedElement {
     @state() private noting: {part: Part; old: Note | null} | null = null;
     /** The copy outside the phone. Null where there is none to speak of (a browser). */
     @state() private copy: CopyState | null = null;
+    /** The readable file is being made, and how the last one ended. */
+    @state() private reading = false;
+    @state() private readable: ReadableState = null;
     /** The folder screen is open, or a copy is being tried. */
     @state() private copying = false;
     /** The phone could not open its folder screen. */
@@ -197,7 +214,7 @@ export class AppRoot extends LocalizedElement {
     @query('mk-totals') private totals!: TotalsPage | null;
     @query('mk-statement') private statement!: StatementPage | null;
     @query(
-        'mk-settings, mk-language, mk-copy-folder, mk-import, mk-key, mk-key-sheet, mk-key-check, mk-copy, mk-restore',
+        'mk-settings, mk-language, mk-copy-folder, mk-import, mk-readable, mk-key, mk-key-sheet, mk-key-check, mk-copy, mk-restore',
     )
     private keyScreen!:
         | SettingsPage
@@ -209,6 +226,7 @@ export class AppRoot extends LocalizedElement {
         | KeyCheck
         | CopyPage
         | RestorePage
+        | ReadablePage
         | null;
 
     connectedCallback(): void {
@@ -371,6 +389,31 @@ export class AppRoot extends LocalizedElement {
             if (got === 'open') await this.show();
         } finally {
             this.asking = false;
+        }
+    }
+
+    /**
+     * The whole record in a file anyone can read. The phone asks for the fingerprint or the screen lock
+     * each time, as it does to open the app: an open record is not enough. Nothing is made before that.
+     */
+    private async saveReadable() {
+        if (this.reading || this.asking) return;
+        this.reading = true;
+        this.asking = true;
+        this.readable = null;
+        try {
+            const passed = await unlock(t('readable.save')).finally(() => (this.asking = false));
+            if (passed !== 'open' || this.gate !== 'open') return;
+            const done = await saveFile({
+                name: `${t('app.name')} ${today()}.xlsx`,
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                data: toBase64(readableFile(this.record)),
+            });
+            this.readable = done === 'stopped' ? null : done;
+        } catch {
+            this.readable = 'failed';
+        } finally {
+            this.reading = false;
         }
     }
 
@@ -714,6 +757,14 @@ export class AppRoot extends LocalizedElement {
                 @mk-import=${this.bringIn}
                 @mk-close=${this.closePanel}
             ></mk-import>`;
+        if (panel === 'readable')
+            return html`<mk-readable
+                .secure=${this.keyStatus.secure}
+                .result=${this.readable}
+                .busy=${this.reading}
+                @mk-readable=${this.saveReadable}
+                @mk-close=${this.closePanel}
+            ></mk-readable>`;
         if (panel === 'folder' && this.copy)
             return html`<mk-copy-folder
                 .copy=${this.copy}
@@ -730,6 +781,10 @@ export class AppRoot extends LocalizedElement {
                     if (this.refuse()) return;
                     this.failed = false;
                     this.panel = [...this.panel, 'import'];
+                }}
+                @mk-open-readable=${() => {
+                    this.readable = null;
+                    this.panel = [...this.panel, 'readable'];
                 }}
                 .record=${this.copy !== null && this.record.written > 0}
                 @mk-key=${this.openKey}

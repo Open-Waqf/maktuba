@@ -39,6 +39,7 @@ const METHODS: Record<string, string[]> = {
         'recordPick',
         'shield',
         'recordSend',
+        'fileSave',
     ],
 };
 
@@ -211,6 +212,14 @@ export async function fakeAndroid(page: Page, phone: FakePhone = {}) {
                                 code: pick === 'cancel' ? 'cancelled' : 'failed',
                             });
                         return {data};
+                    }
+                    // "fake.save": "cancel" when no place is chosen, "fails" when it cannot be written.
+                    if (method === 'fileSave') {
+                        const ends = localStorage.getItem('fake.save');
+                        if (ends)
+                            throw Object.assign(new Error('Not saved'), {
+                                code: ends === 'cancel' ? 'cancelled' : 'failed',
+                            });
                     }
                     if (method === 'recordSend' && localStorage.getItem('fake.send') === 'fails')
                         throw new Error('The share menu did not open');

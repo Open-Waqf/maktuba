@@ -46,6 +46,11 @@ What Maktuba keeps, where, and what leaves the phone.
   kept, and the "doubtful" mark. It is made only when you tap, by your phone's own print screen, where you choose a
   printer or a place for the PDF. The PDF is **not encrypted**: who has it can read it. Your name is typed by you, for
   this page only.
+- **The Excel file** (in the settings, under "Advanced") holds the whole record: every entry with its note, also those
+  corrected or cancelled, every person with the phone number and what was agreed, and what you wrote for your family
+  (a line you removed from that page is not in it). It is **not encrypted**: who has it can read it. It is made only
+  when you tap, after a warning and after the phone asked for your fingerprint or screen lock again. A phone with no
+  screen lock has nothing to ask. You choose where it goes, and the app keeps no copy.
 - **Old records brought in.** The app can read old records pasted as text. It offers a request to copy into an AI app
   of your choice, which can prepare that text from a photo or a sheet. That AI app, and the company behind it, then
   see the records you give it. Maktuba sends it nothing: you copy the request out and paste the answer in. The lines

@@ -74,6 +74,7 @@ interface MaktubaPlugin {
     copyLook(options: {restored: boolean}): Promise<Partial<CopyAnswer>>;
     recordPick(): Promise<{data: string}>;
     recordSend(options: {name: string}): Promise<void>;
+    fileSave(options: {name: string; type: string; data: string}): Promise<void>;
     about(): Promise<{currency: string}>;
 }
 const Maktuba = registerPlugin<MaktubaPlugin>('Maktuba');
@@ -312,6 +313,23 @@ export async function pickRecord(): Promise<{data: string} | 'stopped' | 'failed
     sentOut = true;
     return Maktuba.recordPick().then(
         ({data}) => (data ? {data} : 'failed'),
+        (e: unknown) => ((e as {code?: string} | null)?.code === 'cancelled' ? 'stopped' : 'failed'),
+    );
+}
+
+/**
+ * Opens Android's file screen for the owner to choose where a file goes, and writes it there. The app
+ * keeps no copy. "stopped": no place was chosen. "failed": it could not be written.
+ */
+export async function saveFile(file: {
+    name: string;
+    type: string;
+    data: string;
+}): Promise<'saved' | 'stopped' | 'failed'> {
+    if (!isNative()) return 'failed';
+    sentOut = true;
+    return Maktuba.fileSave(file).then(
+        () => 'saved',
         (e: unknown) => ((e as {code?: string} | null)?.code === 'cancelled' ? 'stopped' : 'failed'),
     );
 }

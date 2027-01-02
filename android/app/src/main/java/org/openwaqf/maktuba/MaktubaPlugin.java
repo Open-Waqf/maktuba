@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PersistableBundle;
 import android.print.PrintAttributes;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.print.PrintJob;
@@ -39,6 +40,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.UnrecoverableKeyException;
@@ -653,6 +655,66 @@ public class MaktubaPlugin extends Plugin {
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 call.reject("The file could not be read", KeyVault.FAILED);
             }
+        });
+    }
+
+    /** What is to be written once the owner has chosen a place. Only in memory: it is readable. */
+    private byte[] toSave;
+
+    /**
+     * Opens Android's file screen for the owner to choose where a file goes, then writes it there. The
+     * app keeps no copy. Rejects with "cancelled" when no place was chosen, "failed" when it was not
+     * written; what was begun is then deleted.
+     */
+    @PluginMethod
+    public void fileSave(PluginCall call) {
+        try {
+            toSave = Base64.decode(call.getString("data", ""), Base64.NO_WRAP);
+            // Android keeps a waiting call when it closes the app, and this content must not be kept.
+            call.getData().remove("data");
+            Intent ask = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(call.getString("type", "application/octet-stream"))
+                .putExtra(Intent.EXTRA_TITLE, call.getString("name", "Maktuba"));
+            startActivityForResult(call, ask, "filePlaced");
+        } catch (RuntimeException e) {
+            toSave = null;
+            call.reject("No file screen on this phone", KeyVault.FAILED);
+        }
+    }
+
+    @ActivityCallback
+    private void filePlaced(PluginCall call, ActivityResult result) {
+        byte[] bytes = toSave;
+        toSave = null;
+        Uri file = result.getData() == null ? null : result.getData().getData();
+        if (file == null) {
+            if (call != null) call.reject("No place was chosen", KeyVault.CANCELLED);
+            return;
+        }
+        copying.execute(() -> {
+            boolean written = false;
+            // Nothing to write: Android closed the app while the file screen was open.
+            if (bytes != null) {
+                try (OutputStream out = getContext().getContentResolver().openOutputStream(file)) {
+                    if (out == null) throw new IOException("Not opened");
+                    out.write(bytes);
+                    out.flush();
+                    written = true;
+                } catch (IOException | RuntimeException e) {
+                    written = false;
+                }
+            }
+            if (!written) {
+                try {
+                    DocumentsContract.deleteDocument(getContext().getContentResolver(), file);
+                } catch (IOException | RuntimeException e) {
+                    // The place does not let the app delete. The owner is told the file was not saved.
+                }
+            }
+            if (call == null) return;
+            if (written) call.resolve();
+            else call.reject("The file was not written", KeyVault.FAILED);
         });
     }
 
