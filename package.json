@@ -1,7 +1,7 @@
 {
   "name": "maktuba",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A private record of what you owe, what others owe you, and what you keep for others.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",

@@ -1,0 +1,3 @@
+• New: save the whole record as an Excel file, to read it elsewhere (Settings, Advanced). It is not encrypted, so the app warns you and the phone asks for your fingerprint or screen lock first
+• The empty date field now reads correctly in Arabic
+• Names and amounts stay whole with very large text
